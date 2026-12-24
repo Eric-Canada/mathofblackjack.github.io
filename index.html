@@ -1,0 +1,2322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blackjack Strategy Advisor & Trainer</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js for subtle synthesized casino audio -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Inter & Playfair Display -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #090f13;
+            color: #f1f5f9;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-serif-display {
+            font-family: 'Playfair Display', serif;
+        }
+
+        /* Rich casino felt radial background */
+        .casino-felt {
+            background: radial-gradient(ellipse at 50% 35%, #145338 0%, #0d3b27 55%, #072216 100%);
+            box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.65);
+        }
+
+        /* Playing card styling & deal animation */
+        @keyframes dealCard {
+            0% {
+                opacity: 0;
+                transform: translateY(-28px) scale(0.92) rotate(-3deg);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1) rotate(0deg);
+            }
+        }
+
+        .playing-card {
+            animation: dealCard 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+            user-select: none;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .playing-card:hover {
+            transform: translateY(-4px);
+        }
+
+        /* Card back intricate pattern */
+        .card-back-pattern {
+            background-color: #1e3a5f;
+            background-image:
+                repeating-linear-gradient(45deg, rgba(212, 175, 55, 0.18) 0px, rgba(212, 175, 55, 0.18) 2px, transparent 2px, transparent 8px),
+                repeating-linear-gradient(-45deg, rgba(212, 175, 55, 0.18) 0px, rgba(212, 175, 55, 0.18) 2px, transparent 2px, transparent 8px);
+        }
+
+        /* Tactile action buttons */
+        .action-btn {
+            transition: all 0.15s ease;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 6px 14px rgba(0, 0, 0, 0.25);
+        }
+        .action-btn:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 3px 6px rgba(0, 0, 0, 0.25);
+        }
+        .action-btn:disabled {
+            opacity: 0.38;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* Chart cell highlighting */
+        .chart-cell {
+            transition: transform 0.12s ease, filter 0.12s ease;
+        }
+        .chart-cell:hover {
+            transform: scale(1.12);
+            z-index: 10;
+            filter: brightness(1.15);
+        }
+
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.3);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-slate-950/90 border-b border-slate-800/80 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/20 text-slate-950 font-bold text-xl">
+                    ♠
+                </div>
+                <div>
+                    <h1 class="font-serif-display text-lg sm:text-xl font-bold tracking-tight text-amber-400 leading-tight">
+                        Blackjack Pro
+                    </h1>
+                    <p class="text-[11px] text-slate-400 uppercase tracking-widest font-medium">
+                        Strategy Advisor & Trainer
+                    </p>
+                </div>
+            </div>
+
+            <!-- Mode Tabs -->
+            <nav class="flex flex-wrap bg-slate-900 p-1 rounded-xl border border-slate-800" aria-label="Application Modes">
+                <button onclick="switchTab('explore')" id="tab-explore" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-emerald-600 text-white shadow">
+                    How the Math Works
+                </button>
+                <button onclick="switchTab('trainer')" id="tab-trainer" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white">
+                    Trainer
+                </button>
+                <button onclick="switchTab('advisor')" id="tab-advisor" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white">
+                    Live Advisor
+                </button>
+                <button onclick="switchTab('chart')" id="tab-chart" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white">
+                    Strategy Chart
+                </button>
+            </nav>
+
+            <!-- Utility Controls -->
+            <div class="flex items-center gap-2">
+                <button onclick="toggleSound()" id="btn-sound" title="Toggle Sound Effects" class="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-amber-400 hover:border-slate-700 transition">
+                    <span id="sound-icon">🔊</span>
+                </button>
+                <button onclick="toggleSettingsModal()" title="Table Rules & Settings" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs font-semibold text-slate-300 hover:text-amber-400 hover:border-slate-700 transition flex items-center gap-1.5">
+                    <span>⚙️</span>
+                    <span class="hidden sm:inline">Rules</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Active Rules Ribbon -->
+    <div class="bg-slate-900/70 border-b border-slate-800/60">
+        <div class="max-w-6xl mx-auto px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <div class="flex flex-wrap items-center gap-2 sm:gap-4">
+                <span class="inline-flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <strong class="text-slate-200" id="rule-summary-text">6 Decks • S17 • DAS • Late Surrender</strong>
+                </span>
+            </div>
+            <div class="flex items-center gap-3">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <input type="checkbox" id="toggle-count-hud" onchange="toggleCountHud()" class="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-0">
+                    <span class="text-slate-300 font-medium">Hi-Lo Count HUD</span>
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-6">
+
+        <!-- Mathematical Concept Opening Statement -->
+        <div id="math-concept-banner" class="mb-5 bg-gradient-to-r from-slate-900 via-emerald-950/50 to-slate-900 border border-amber-500/30 rounded-2xl p-4 sm:p-5 shadow-lg relative">
+            <button onclick="document.getElementById('math-concept-banner').classList.add('hidden')" title="Dismiss" aria-label="Dismiss mathematical statement" class="absolute top-3 right-3 text-slate-400 hover:text-white text-lg leading-none px-1.5 py-0.5 rounded-lg hover:bg-white/10 transition">
+                &times;
+            </button>
+            <div class="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 pr-6">
+                <div class="shrink-0 w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-300 font-serif-display font-bold text-lg">
+                    E[X]
+                </div>
+                <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-[11px] font-bold uppercase tracking-widest text-amber-400">Mathematical Foundation</span>
+                        <span class="text-slate-600">•</span>
+                        <span class="text-xs font-mono text-emerald-300 bg-emerald-950/80 border border-emerald-500/30 px-2 py-0.5 rounded-md">
+                            E[X] = &Sigma; x&#7522; &middot; P(x&#7522;)
+                        </span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                        Blackjack isn't a game of guesswork—it is an application of <strong class="text-white">Expected Value (EV)</strong> and <strong class="text-white">Conditional Probability</strong>. Every recommendation here is computed to maximize your long-term mathematical return over the <strong class="text-amber-300">Law of Large Numbers</strong>, cutting the casino's house edge from ~2–5% down to roughly <strong class="text-emerald-400">0.5%</strong>.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- TAB 0: EXPLORABLE EXPLANATION (HOW THE MATH WORKS)        -->
+        <!-- ========================================================= -->
+        <section id="view-explore" class="space-y-8 max-w-4xl mx-auto">
+
+            <!-- Essay Header -->
+            <div class="text-center space-y-2 py-2">
+                <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold uppercase tracking-widest">
+                    Interactive Essay
+                </span>
+                <h2 class="font-serif-display text-2xl sm:text-4xl font-bold text-white tracking-tight">
+                    Why Blackjack Math Defies Human Intuition
+                </h2>
+                <p class="text-sm sm:text-base text-slate-400 max-w-2xl mx-auto leading-relaxed">
+                    Most players lose at Blackjack not because they don't know the rules, but because human intuition is wired to avoid immediate pain. Test the three core mathematical surprises below before stepping onto the felt.
+                </p>
+            </div>
+
+            <!-- SECTION 1: THE INTUITION TRAP (HARD 16 VS. DEALER 10) -->
+            <article class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-7 space-y-5 shadow-xl">
+                <div class="space-y-2">
+                    <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-400">
+                        <span class="w-6 h-6 rounded-lg bg-amber-500/20 flex items-center justify-center">1</span>
+                        <span>The Intuition Trap</span>
+                    </div>
+                    <h3 class="text-xl sm:text-2xl font-bold text-white">Hard 16 vs. Dealer 10: Choosing the Smaller Loss</h3>
+                    <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+                        You are dealt a <strong class="text-white">Hard 16</strong> against a Dealer <strong class="text-amber-300">10</strong>. Standing feels safe—after all, hitting will make you bust over 61% of the time. The trap is ignoring what happens when you stand: the dealer only busts ~23% of the time with a 10 showing, meaning they beat your 16 roughly <strong class="text-rose-400">77% of the time</strong>. Hitting still loses most of the time, just <em>less often</em>.
+                    </p>
+                </div>
+
+                <!-- Interactive Widget 1: 1,000-Hand Monte Carlo Simulator -->
+                <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-1 rounded-lg bg-white text-slate-900 font-extrabold text-xs shadow">10♠ 6♥</span>
+                            <span class="text-xs text-slate-400 font-semibold">vs. Dealer</span>
+                            <span class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-xs shadow">10♦</span>
+                            <span class="text-xs text-slate-500 hidden sm:inline">($10 / hand)</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="runTrapSimulation()" id="btn-sim-trap" class="action-btn px-4 py-2 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 text-white text-xs sm:text-sm font-bold">
+                                ▶ Simulate 1,000 Hands
+                            </button>
+                            <button onclick="resetTrapSimulation()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
+                                Reset
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Live Comparison Bars -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- Always Stand Card -->
+                        <div class="bg-slate-900/90 border border-rose-500/30 rounded-2xl p-4 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-rose-400">Always Stand</span>
+                                <span id="trap-stand-winrate" class="text-xs text-slate-400 tabular-nums">Win Rate: --%</span>
+                            </div>
+                            <div id="trap-stand-net" class="text-2xl font-extrabold text-rose-400 tabular-nums">$0</div>
+                            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="trap-stand-bar" class="h-full bg-rose-500 transition-all duration-150" style="width: 0%"></div>
+                            </div>
+                            <p id="trap-stand-detail" class="text-[11px] text-slate-400 tabular-nums">0 hands simulated</p>
+                        </div>
+
+                        <!-- Always Hit Card -->
+                        <div class="bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-4 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Always Hit</span>
+                                <span id="trap-hit-winrate" class="text-xs text-slate-400 tabular-nums">Win Rate: --%</span>
+                            </div>
+                            <div id="trap-hit-net" class="text-2xl font-extrabold text-emerald-400 tabular-nums">$0</div>
+                            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="trap-hit-bar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 0%"></div>
+                            </div>
+                            <p id="trap-hit-detail" class="text-[11px] text-slate-400 tabular-nums">0 hands simulated</p>
+                        </div>
+                    </div>
+
+                    <!-- Takeaway Summary Bar -->
+                    <div id="trap-summary" class="rounded-xl bg-slate-900/70 border border-slate-800 px-4 py-2.5 text-xs sm:text-sm text-slate-300 text-center">
+                        Click <strong class="text-emerald-400">Simulate 1,000 Hands</strong> to watch both strategies play the exact same 16 vs. 10 scenario side by side.
+                    </div>
+                </div>
+            </article>
+
+            <!-- SECTION 2: THE EXPECTED VALUE OF SPLITTING 8s -->
+            <article class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-7 space-y-5 shadow-xl">
+                <div class="space-y-2">
+                    <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-sky-400">
+                        <span class="w-6 h-6 rounded-lg bg-sky-500/20 flex items-center justify-center">2</span>
+                        <span>Expected Value (EV) in Action</span>
+                    </div>
+                    <h3 class="text-xl sm:text-2xl font-bold text-white">Why You Must Split 8s—Even Against a 10</h3>
+                    <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+                        Players hate putting twice as much money on the table when holding a weak pair of 8s. The secret is that you aren't splitting 8s against a 10 to <em>win</em>—you are doing it to <strong class="text-sky-300">lose less money</strong>. Trading one dreadful Hard 16 for two hands starting with 8 gives you two shots at making 18 or doubling on 10/11, improving your long-run Expected Value.
+                    </p>
+                </div>
+
+                <!-- Interactive Widget 2: Split 8s vs Hard 16 Toggle & 100-Hand Trial -->
+                <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <!-- Dealer Upcard Selector -->
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Dealer Upcard:</span>
+                            <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-800">
+                                <button onclick="setSplitDealer('6')" id="split-d-6" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">6</button>
+                                <button onclick="setSplitDealer('9')" id="split-d-9" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">9</button>
+                                <button onclick="setSplitDealer('10')" id="split-d-10" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 transition">10</button>
+                                <button onclick="setSplitDealer('A')" id="split-d-A" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">A</button>
+                            </div>
+                        </div>
+
+                        <!-- Strategy Mode Toggle -->
+                        <div class="flex items-center gap-2">
+                            <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-800">
+                                <button onclick="setSplitMode('16')" id="split-mode-16" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">Play as Hard 16</button>
+                                <button onclick="setSplitMode('split')" id="split-mode-split" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 transition">Split 8s</button>
+                            </div>
+                            <button onclick="runSplit100Trial()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700 transition">
+                                ↻ Re-roll 100 Hands
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Comparison Display -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Theoretical EV (100 × $10)</span>
+                            <div id="split-ev-theoretical" class="text-2xl font-extrabold text-sky-400 mt-1 tabular-nums">-$478</div>
+                            <span id="split-ev-per-bet" class="text-xs text-slate-400 mt-1">EV: -47.8% of initial bet</span>
+                        </div>
+                        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Simulated 100-Hand Sample</span>
+                            <div id="split-ev-simulated" class="text-2xl font-extrabold text-white mt-1 tabular-nums">-$460</div>
+                            <span id="split-sim-record" class="text-xs text-slate-400 mt-1">Sample variance around true EV</span>
+                        </div>
+                        <div class="bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-4 flex flex-col justify-between">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Splitting Advantage</span>
+                            <div id="split-savings" class="text-2xl font-extrabold text-emerald-400 mt-1 tabular-nums">+$57 saved</div>
+                            <span id="split-savings-note" class="text-xs text-slate-400 mt-1">vs. playing Hard 16 over 100 hands</span>
+                        </div>
+                    </div>
+
+                    <!-- Side-by-Side Visual Bars -->
+                    <div class="space-y-2.5 pt-1">
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-300 font-semibold">Play as Hard 16 (Hit)</span>
+                                <span id="split-bar-16-label" class="font-bold text-rose-400 tabular-nums">-$535</span>
+                            </div>
+                            <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="split-bar-16" class="h-full bg-rose-500/80 transition-all duration-300" style="width: 54%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-300 font-semibold">Split 8s (Two Hands)</span>
+                                <span id="split-bar-split-label" class="font-bold text-sky-400 tabular-nums">-$478</span>
+                            </div>
+                            <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="split-bar-split" class="h-full bg-sky-400 transition-all duration-300" style="width: 48%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <p id="split-explanation" class="text-xs sm:text-sm text-slate-300 bg-slate-900/60 border border-slate-800 rounded-xl px-4 py-2.5">
+                        Even though splitting 8s vs. a 10 risks $20 instead of $10, your average loss drops from ~$535 to ~$478 per 100 hands. Try switching the Dealer Upcard to <strong class="text-amber-300">6</strong> to see it flip into a huge profit!
+                    </p>
+                </div>
+            </article>
+
+            <!-- SECTION 3: WHY CARD COUNTING & TABLE RULES SHIFT THE ODDS -->
+            <article class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-7 space-y-5 shadow-xl">
+                <div class="space-y-2">
+                    <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-emerald-400">
+                        <span class="w-6 h-6 rounded-lg bg-emerald-500/20 flex items-center justify-center">3</span>
+                        <span>Dependent Events &amp; Deck Composition</span>
+                    </div>
+                    <h3 class="text-xl sm:text-2xl font-bold text-white">Why Card Counting &amp; Table Rules Shift the Odds</h3>
+                    <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+                        Unlike roulette or dice, Blackjack has a <strong class="text-white">memory</strong>: cards dealt out of the shoe cannot appear again. That is why the <strong class="text-amber-300">Hi-Lo Count HUD</strong> and <strong class="text-amber-300">Table Rules</strong> at the top of this app matter so much. When low cards (<span class="font-mono text-emerald-300">2–6</span>) leave the deck, the remaining shoe becomes rich in <span class="font-mono text-amber-300">10s &amp; Aces</span>—giving you more 3:2 Blackjacks and stronger double-downs, while forcing the dealer to bust more often on stiff hands (12–16).
+                    </p>
+                </div>
+
+                <!-- Interactive Widget 3: Deck Composition Slider -->
+                <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-5">
+                    <!-- Slider Control -->
+                    <div class="space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label for="deck-low-slider" class="text-xs sm:text-sm font-bold text-white">
+                                Remove Low Cards (2–6) from a 52-Card Deck:
+                            </label>
+                            <span class="px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs sm:text-sm font-extrabold tabular-nums">
+                                <span id="slider-removed-count">0</span> Low Cards Removed
+                            </span>
+                        </div>
+                        <input type="range" id="deck-low-slider" min="0" max="12" value="0" oninput="updateDeckSlider()"
+                            class="w-full h-2.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-emerald-500">
+                        <div class="flex justify-between text-[11px] text-slate-500 font-medium">
+                            <span>0 (Fresh Deck)</span>
+                            <span>4 removed</span>
+                            <span>8 removed</span>
+                            <span>12 (Rich in 10s &amp; Aces)</span>
+                        </div>
+                    </div>
+
+                    <!-- Deck Composition Stacked Bar -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-[11px] font-semibold">
+                            <span class="text-rose-400">Low 2–6 (<span id="comp-low-pct">38.5%</span>)</span>
+                            <span class="text-slate-400">Neutral 7–9 (<span id="comp-mid-pct">23.1%</span>)</span>
+                            <span class="text-amber-300">High 10–A (<span id="comp-high-pct">38.5%</span>)</span>
+                        </div>
+                        <div class="w-full h-3.5 rounded-full overflow-hidden flex bg-slate-800">
+                            <div id="comp-low-bar" class="bg-rose-500/80 transition-all duration-150" style="width: 38.5%"></div>
+                            <div id="comp-mid-bar" class="bg-slate-500 transition-all duration-150" style="width: 23.1%"></div>
+                            <div id="comp-high-bar" class="bg-amber-400 transition-all duration-150" style="width: 38.5%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Live Math Readouts -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 text-center">
+                            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Hi-Lo True Count</span>
+                            <strong id="slider-true-count" class="text-xl font-extrabold text-amber-400 tabular-nums mt-1 block">0.0</strong>
+                        </div>
+                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 text-center">
+                            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Blackjack Odds</span>
+                            <strong id="slider-bj-odds" class="text-xl font-extrabold text-sky-400 tabular-nums mt-1 block">4.83%</strong>
+                        </div>
+                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 text-center">
+                            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Dealer Busts (vs 12–16)</span>
+                            <strong id="slider-dealer-bust" class="text-xl font-extrabold text-emerald-300 tabular-nums mt-1 block">Base</strong>
+                        </div>
+                        <div id="slider-edge-card" class="bg-rose-950/50 border border-rose-500/40 rounded-2xl p-3 text-center transition-colors">
+                            <span class="text-[10px] uppercase tracking-wider text-slate-300 font-bold block">Player Edge (EV)</span>
+                            <strong id="slider-player-edge" class="text-xl font-extrabold text-rose-400 tabular-nums mt-1 block">-0.36%</strong>
+                        </div>
+                    </div>
+
+                    <!-- Edge Flip Banner -->
+                    <div id="slider-verdict" class="rounded-xl bg-rose-950/40 border border-rose-500/30 px-4 py-3 text-xs sm:text-sm text-rose-200 text-center transition-all">
+                        <strong>House Advantage:</strong> With a full deck, the casino holds a slight mathematical edge. Drag the slider right to remove low cards and watch the edge flip!
+                    </div>
+                </div>
+            </article>
+
+            <!-- Call to Action -> Trainer -->
+            <div class="bg-gradient-to-r from-emerald-950/90 via-slate-900 to-emerald-950/90 border border-emerald-500/40 rounded-3xl p-6 text-center space-y-3 shadow-xl">
+                <h3 class="font-serif-display text-xl sm:text-2xl font-bold text-white">Ready to Put the Math to the Test?</h3>
+                <p class="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto">
+                    Jump into the interactive Trainer Table to drill Hard Totals, Soft Totals, and Pairs with real-time Basic Strategy grading and an optional Hi-Lo Count HUD.
+                </p>
+                <div class="pt-1 flex flex-wrap items-center justify-center gap-3">
+                    <button onclick="switchTab('trainer'); window.scrollTo({ top: 0, behavior: 'smooth' });" class="action-btn px-7 py-3 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-slate-950 font-extrabold text-sm sm:text-base">
+                        ♠ Launch Interactive Trainer
+                    </button>
+                    <button onclick="switchTab('chart'); window.scrollTo({ top: 0, behavior: 'smooth' });" class="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs sm:text-sm border border-slate-700 transition">
+                        View Full Strategy Chart
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 1: INTERACTIVE TRAINER                                -->
+        <!-- ========================================================= -->
+        <section id="view-trainer" class="hidden space-y-4">
+
+            <!-- Top Stats & Drill Bar -->
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-2.5 sm:gap-3">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex flex-col justify-between">
+                    <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Bankroll</span>
+                    <div class="flex items-baseline justify-between mt-1">
+                        <span id="stat-bankroll" class="text-lg sm:text-xl font-bold text-amber-400 tabular-nums">$1,000</span>
+                        <span id="stat-bet" class="text-xs text-slate-400 font-medium">Bet: $25</span>
+                    </div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex flex-col justify-between">
+                    <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Strategy Accuracy</span>
+                    <div class="flex items-baseline justify-between mt-1">
+                        <span id="stat-accuracy" class="text-lg sm:text-xl font-bold text-emerald-400 tabular-nums">--%</span>
+                        <span id="stat-decisions" class="text-xs text-slate-400">0/0</span>
+                    </div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex flex-col justify-between">
+                    <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Optimal Streak</span>
+                    <div class="flex items-baseline justify-between mt-1">
+                        <span id="stat-streak" class="text-lg sm:text-xl font-bold text-sky-400 tabular-nums">0</span>
+                        <span id="stat-best-streak" class="text-xs text-slate-400">Best: 0</span>
+                    </div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 col-span-2 flex flex-col justify-between">
+                    <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Drill Focus Mode</span>
+                    <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                        <button onclick="setDrillMode('all')" id="drill-all" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white transition">All Hands</button>
+                        <button onclick="setDrillMode('hard')" id="drill-hard" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Hard</button>
+                        <button onclick="setDrillMode('soft')" id="drill-soft" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Soft</button>
+                        <button onclick="setDrillMode('pairs')" id="drill-pairs" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Pairs</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Optional Hi-Lo Card Counting HUD -->
+            <div id="count-hud" class="hidden bg-slate-900/90 border border-amber-500/30 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-bold text-xs">HI-LO</span>
+                    <span class="text-slate-400">2–6 (+1) | 7–9 (0) | 10–A (-1)</span>
+                </div>
+                <div class="flex items-center gap-5 tabular-nums">
+                    <div>
+                        <span class="text-slate-400 mr-1">Running:</span>
+                        <strong id="hud-running-count" class="text-white text-base">0</strong>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 mr-1">True Count:</span>
+                        <strong id="hud-true-count" class="text-amber-400 text-base">0.0</strong>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 mr-1">Shoe Left:</span>
+                        <strong id="hud-shoe-left" class="text-slate-200">312</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Casino Felt Table -->
+            <div class="casino-felt rounded-3xl border-4 border-amber-900/50 p-4 sm:p-6 md:p-8 relative overflow-hidden">
+                <!-- Decorative table arc text -->
+                <div class="pointer-events-none select-none absolute inset-x-0 top-1/2 -translate-y-1/2 flex flex-col items-center justify-center opacity-15">
+                    <p class="font-serif-display text-lg sm:text-2xl tracking-[0.25em] text-amber-200 uppercase">Blackjack Pays 3 to 2</p>
+                    <p id="felt-rule-text" class="text-[11px] sm:text-xs tracking-[0.2em] text-emerald-100 uppercase mt-1">Dealer Stands on All 17s</p>
+                </div>
+
+                <!-- Dealer Area -->
+                <div class="relative z-10 flex flex-col items-center">
+                    <div class="flex items-center gap-2 mb-2.5">
+                        <span class="text-xs font-bold uppercase tracking-widest text-emerald-200/80">Dealer</span>
+                        <span id="dealer-score" class="px-2.5 py-0.5 rounded-full bg-black/50 border border-white/10 text-xs font-bold text-white tabular-nums min-w-[2.2rem] text-center">
+                            0
+                        </span>
+                    </div>
+                    <div id="dealer-cards" class="flex items-center justify-center min-h-[108px] sm:min-h-[126px] -space-x-6 sm:-space-x-5">
+                        <!-- Dealer cards injected here -->
+                    </div>
+                </div>
+
+                <!-- Strategy Coaching Feedback Banner -->
+                <div class="relative z-10 my-5 min-h-[60px] flex items-center justify-center">
+                    <div id="feedback-banner" class="w-full max-w-xl rounded-2xl px-4 py-3 text-center border transition-all duration-200 bg-black/40 border-white/10 text-slate-200">
+                        <p class="text-sm font-medium">Press <strong class="text-amber-300">Deal Hand</strong> to start practicing Basic Strategy.</p>
+                    </div>
+                </div>
+
+                <!-- Player Area (Supports Split Hands) -->
+                <div class="relative z-10 flex flex-col items-center">
+                    <div id="player-hands-container" class="flex flex-wrap items-start justify-center gap-6 sm:gap-10 w-full min-h-[136px] sm:min-h-[154px]">
+                        <!-- Player hand(s) injected here -->
+                    </div>
+                </div>
+
+                <!-- Action Controls -->
+                <div class="relative z-10 mt-6 pt-5 border-t border-white/10">
+                    <!-- Playing Phase Controls -->
+                    <div id="controls-playing" class="hidden flex flex-col items-center gap-3">
+                        <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 w-full">
+                            <button onclick="playerAction('H')" id="btn-hit" class="action-btn px-4 sm:px-6 py-3 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 text-white font-bold text-sm sm:text-base flex items-center gap-1.5">
+                                <span>HIT</span>
+                                <kbd class="hidden sm:inline text-[10px] bg-black/30 px-1.5 py-0.5 rounded">H</kbd>
+                            </button>
+                            <button onclick="playerAction('S')" id="btn-stand" class="action-btn px-4 sm:px-6 py-3 rounded-xl bg-gradient-to-b from-rose-500 to-rose-700 hover:from-rose-400 hover:to-rose-600 text-white font-bold text-sm sm:text-base flex items-center gap-1.5">
+                                <span>STAND</span>
+                                <kbd class="hidden sm:inline text-[10px] bg-black/30 px-1.5 py-0.5 rounded">S</kbd>
+                            </button>
+                            <button onclick="playerAction('D')" id="btn-double" class="action-btn px-4 sm:px-5 py-3 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-slate-950 font-bold text-sm sm:text-base flex items-center gap-1.5">
+                                <span>DOUBLE</span>
+                                <kbd class="hidden sm:inline text-[10px] bg-black/20 px-1.5 py-0.5 rounded">D</kbd>
+                            </button>
+                            <button onclick="playerAction('P')" id="btn-split" class="action-btn px-4 sm:px-5 py-3 rounded-xl bg-gradient-to-b from-sky-400 to-sky-600 hover:from-sky-300 hover:to-sky-500 text-slate-950 font-bold text-sm sm:text-base flex items-center gap-1.5">
+                                <span>SPLIT</span>
+                                <kbd class="hidden sm:inline text-[10px] bg-black/20 px-1.5 py-0.5 rounded">P</kbd>
+                            </button>
+                            <button onclick="playerAction('R')" id="btn-surrender" class="action-btn px-3.5 sm:px-4 py-3 rounded-xl bg-gradient-to-b from-slate-600 to-slate-800 hover:from-slate-500 hover:to-slate-700 text-slate-100 font-bold text-sm sm:text-base flex items-center gap-1.5">
+                                <span>SURRENDER</span>
+                                <kbd class="hidden sm:inline text-[10px] bg-black/30 px-1.5 py-0.5 rounded">R</kbd>
+                            </button>
+                        </div>
+                        <button onclick="showHint()" id="btn-hint" class="text-xs font-semibold text-amber-300/90 hover:text-amber-200 underline underline-offset-4 transition">
+                            💡 Peek Optimal Strategy Hint
+                        </button>
+                    </div>
+
+                    <!-- Deal / Bet Controls -->
+                    <div id="controls-deal" class="flex flex-wrap items-center justify-center gap-3">
+                        <div class="flex items-center bg-black/40 border border-white/10 rounded-xl p-1">
+                            <button onclick="setBet(10)" id="bet-10" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">$10</button>
+                            <button onclick="setBet(25)" id="bet-25" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition">$25</button>
+                            <button onclick="setBet(50)" id="bet-50" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">$50</button>
+                            <button onclick="setBet(100)" id="bet-100" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">$100</button>
+                        </div>
+                        <button onclick="dealNewHand()" id="btn-deal" class="action-btn px-8 py-3 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-slate-950 font-extrabold text-sm sm:text-base tracking-wide flex items-center gap-2">
+                            <span>DEAL HAND</span>
+                            <kbd class="hidden sm:inline text-[10px] bg-black/20 px-1.5 py-0.5 rounded">SPACE</kbd>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Decisions Log -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+                        <span>📋</span> Decision History & Mistake Review
+                    </h2>
+                    <button onclick="resetStats()" class="text-xs text-slate-400 hover:text-rose-400 font-medium transition">
+                        Reset Session
+                    </button>
+                </div>
+                <div id="decision-log" class="space-y-2 max-h-48 overflow-y-auto pr-1 text-xs sm:text-sm">
+                    <p class="text-slate-500 italic text-center py-3">Your strategy decisions will be logged here so you can review any mistakes.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 2: LIVE STRATEGY ADVISOR                              -->
+        <!-- ========================================================= -->
+        <section id="view-advisor" class="hidden space-y-5">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- Left Input Panel -->
+                <div class="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-6">
+                    <div>
+                        <h2 class="text-lg font-bold text-white">Live Hand Advisor</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Select the Dealer's upcard and your cards to get the exact mathematically optimal play.</p>
+                    </div>
+
+                    <!-- Dealer Upcard Picker -->
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-amber-400 mb-2.5">1. Dealer's Upcard</label>
+                        <div id="advisor-dealer-grid" class="grid grid-cols-5 sm:grid-cols-10 gap-2">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Player Cards Picker -->
+                    <div>
+                        <div class="flex items-center justify-between mb-2.5">
+                            <label class="text-xs font-bold uppercase tracking-wider text-emerald-400">2. Add Your Cards</label>
+                            <button onclick="clearAdvisorPlayer()" class="text-xs text-rose-400 hover:text-rose-300 font-semibold">Clear Hand</button>
+                        </div>
+                        <div id="advisor-player-grid" class="grid grid-cols-5 sm:grid-cols-10 gap-2">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Current Selected Player Hand Display -->
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <span class="text-xs text-slate-400 block">Your Current Hand</span>
+                            <div id="advisor-selected-cards" class="flex items-center gap-2 mt-1.5 flex-wrap min-h-[36px]">
+                                <span class="text-sm text-slate-500 italic">Tap cards above to build your hand...</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs text-slate-400 block">Hand Value</span>
+                            <span id="advisor-hand-label" class="text-lg font-bold text-white">--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Recommendation Panel -->
+                <div class="lg:col-span-5 bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-widest text-slate-400">Optimal Basic Strategy</span>
+                        <div id="advisor-result-box" class="mt-4 rounded-2xl p-6 text-center border border-slate-800 bg-slate-900/60">
+                            <p id="advisor-action-badge" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-500">
+                                SELECT CARDS
+                            </p>
+                            <p id="advisor-sub-action" class="text-xs sm:text-sm text-slate-400 mt-2 font-medium">
+                                Choose a dealer upcard and at least 2 player cards.
+                            </p>
+                        </div>
+
+                        <div id="advisor-explanation-box" class="mt-5 bg-slate-900/70 border border-slate-800/80 rounded-2xl p-4 hidden">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-1.5">Why This Play?</h3>
+                            <p id="advisor-explanation-text" class="text-sm text-slate-300 leading-relaxed"></p>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 pt-4 border-t border-slate-800 text-xs text-slate-400 flex items-center justify-between">
+                        <span>Rules applied:</span>
+                        <span id="advisor-rules-badge" class="font-semibold text-slate-300">S17 • DAS • Surrender</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 3: INTERACTIVE STRATEGY CHART                         -->
+        <!-- ========================================================= -->
+        <section id="view-chart" class="hidden space-y-5">
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-bold text-white">Complete Basic Strategy Matrix</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Tap or hover any cell for details. Automatically adapts to your selected table rules.</p>
+                    </div>
+                    <!-- Legend -->
+                    <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+                        <span class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white">H = Hit</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-rose-600 text-white">S = Stand</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950">D = Double</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950">P = Split</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-slate-600 text-white">R = Surrender</span>
+                    </div>
+                </div>
+
+                <!-- Dynamic Inspector Banner -->
+                <div id="chart-inspector" class="bg-slate-950/90 border border-amber-500/30 rounded-2xl px-4 py-3 text-xs sm:text-sm text-slate-200 flex items-center gap-2">
+                    <span class="text-amber-400 text-base">🔍</span>
+                    <span id="chart-inspector-text">Hover or tap any cell below to inspect the exact strategy rule and fallback action.</span>
+                </div>
+
+                <!-- Charts Grid -->
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                    <!-- Hard Totals -->
+                    <div class="space-y-2 overflow-x-auto">
+                        <h3 class="text-sm font-bold uppercase tracking-wider text-emerald-400">Hard Totals</h3>
+                        <div id="chart-hard" class="min-w-[340px]"></div>
+                    </div>
+
+                    <div class="space-y-6">
+                        <!-- Soft Totals -->
+                        <div class="space-y-2 overflow-x-auto">
+                            <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">Soft Totals (With Ace)</h3>
+                            <div id="chart-soft" class="min-w-[340px]"></div>
+                        </div>
+
+                        <!-- Pairs -->
+                        <div class="space-y-2 overflow-x-auto">
+                            <h3 class="text-sm font-bold uppercase tracking-wider text-sky-400">Pair Splitting</h3>
+                            <div id="chart-pairs" class="min-w-[340px]"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-white">Casino Table Rules</h2>
+                <button onclick="toggleSettingsModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+            </div>
+
+            <div class="space-y-4 text-sm">
+                <!-- Dealer Soft 17 Rule -->
+                <div class="flex items-center justify-between gap-4">
+                    <div>
+                        <p class="font-semibold text-slate-200">Dealer on Soft 17</p>
+                        <p class="text-xs text-slate-400">Does the dealer hit or stand on A-6?</p>
+                    </div>
+                    <select id="rule-h17" onchange="updateRules()" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-semibold text-white">
+                        <option value="false">Stands (S17)</option>
+                        <option value="true">Hits (H17)</option>
+                    </select>
+                </div>
+
+                <!-- Number of Decks -->
+                <div class="flex items-center justify-between gap-4">
+                    <div>
+                        <p class="font-semibold text-slate-200">Shoe Size</p>
+                        <p class="text-xs text-slate-400">Number of 52-card decks in shoe</p>
+                    </div>
+                    <select id="rule-decks" onchange="updateRules()" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-semibold text-white">
+                        <option value="2">2 Decks</option>
+                        <option value="6" selected>6 Decks</option>
+                        <option value="8">8 Decks</option>
+                    </select>
+                </div>
+
+                <!-- Double After Split -->
+                <div class="flex items-center justify-between gap-4">
+                    <div>
+                        <p class="font-semibold text-slate-200">Double After Split (DAS)</p>
+                        <p class="text-xs text-slate-400">Allow doubling down on split hands</p>
+                    </div>
+                    <input type="checkbox" id="rule-das" checked onchange="updateRules()" class="w-5 h-5 rounded border-slate-700 bg-slate-800 text-emerald-500">
+                </div>
+
+                <!-- Late Surrender -->
+                <div class="flex items-center justify-between gap-4">
+                    <div>
+                        <p class="font-semibold text-slate-200">Late Surrender</p>
+                        <p class="text-xs text-slate-400">Forfeit half bet on tough 15/16 hands</p>
+                    </div>
+                    <input type="checkbox" id="rule-surrender" checked onchange="updateRules()" class="w-5 h-5 rounded border-slate-700 bg-slate-800 text-emerald-500">
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-800 flex justify-end">
+                <button onclick="toggleSettingsModal()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition">
+                    Save & Apply
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================================
+           1. CONFIGURATION, STATE & AUDIO ENGINE
+        ===================================================================== */
+        const SUITS = ['♠', '♥', '♦', '♣'];
+        const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+        const ADVISOR_RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'A'];
+
+        const rules = {
+            h17: false,         // false = Dealer Stands Soft 17 (S17), true = Hits Soft 17 (H17)
+            decks: 6,
+            das: true,          // Double After Split allowed
+            surrender: true     // Late Surrender allowed
+        };
+
+        const state = {
+            shoe: [],
+            runningCount: 0,
+            bankroll: 1000,
+            currentBet: 25,
+            drillMode: 'all',   // 'all', 'hard', 'soft', 'pairs'
+            phase: 'idle',      // 'idle', 'playing', 'dealer', 'resolved'
+            dealerCards: [],
+            playerHands: [],    // Array of { cards: [], bet: number, doubled: bool, surrendered: bool, stood: bool, isSplit: bool, result: string }
+            activeHandIndex: 0,
+            stats: {
+                correct: 0,
+                total: 0,
+                streak: 0,
+                bestStreak: 0
+            },
+            decisionLog: [],
+            soundEnabled: true
+        };
+
+        // Advisor state
+        const advisorState = {
+            dealerRank: '10',
+            playerRanks: ['10', '6']
+        };
+
+        // Synthesized audio with Tone.js (initialized safely on first user gesture)
+        let synth = null;
+        let audioReady = false;
+
+        async function initAudio() {
+            if (audioReady || !state.soundEnabled) return;
+            try {
+                await Tone.start();
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.005, decay: 0.12, sustain: 0.02, release: 0.15 }
+                }).toDestination();
+                synth.volume.value = -14;
+                audioReady = true;
+            } catch (e) {
+                console.warn('Audio init skipped:', e);
+            }
+        }
+
+        function playSound(type) {
+            if (!state.soundEnabled) return;
+            if (!audioReady) {
+                initAudio();
+                return;
+            }
+            try {
+                const now = Tone.now();
+                if (type === 'card') {
+                    synth.triggerAttackRelease('C5', '32n', now);
+                } else if (type === 'optimal') {
+                    synth.triggerAttackRelease(['E5', 'G5'], '16n', now);
+                } else if (type === 'mistake') {
+                    synth.triggerAttackRelease(['C3', 'B2'], '8n', now);
+                } else if (type === 'win') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5'], '8n', now);
+                }
+            } catch (e) { /* Ignore rapid trigger errors */ }
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            document.getElementById('sound-icon').textContent = state.soundEnabled ? '🔊' : '🔇';
+            if (state.soundEnabled) initAudio();
+        }
+
+        /* =====================================================================
+           2. CARD & HAND MATH HELPERS
+        ===================================================================== */
+        function cardNumericValue(rank) {
+            if (rank === 'A') return 11;
+            if (['K', 'Q', 'J', '10'].includes(rank)) return 10;
+            return parseInt(rank, 10);
+        }
+
+        function evaluateHand(cards) {
+            let total = 0;
+            let aces = 0;
+            for (const c of cards) {
+                const r = typeof c === 'string' ? c : c.rank;
+                if (r === 'A') {
+                    aces++;
+                    total += 11;
+                } else {
+                    total += cardNumericValue(r);
+                }
+            }
+            while (total > 21 && aces > 0) {
+                total -= 10;
+                aces--;
+            }
+            const isSoft = aces > 0 && total <= 21;
+            const isPair = cards.length === 2 && cardNumericValue(typeof cards[0] === 'string' ? cards[0] : cards[0].rank) === cardNumericValue(typeof cards[1] === 'string' ? cards[1] : cards[1].rank);
+            const isBlackjack = cards.length === 2 && total === 21;
+            return { total, isSoft, isPair, isBlackjack };
+        }
+
+        function hiLoValue(rank) {
+            const val = cardNumericValue(rank);
+            if (val >= 2 && val <= 6) return 1;
+            if (val >= 10 || rank === 'A') return -1;
+            return 0;
+        }
+
+        /* =====================================================================
+           3. MATHEMATICAL BASIC STRATEGY ENGINE
+           Returns { code, primary, fallback, label, reason }
+           Codes: H, S, Dh (Double else Hit), Ds (Double else Stand),
+                  P (Split), Rh (Surrender else Hit), Rs (Surrender else Stand)
+        ===================================================================== */
+        function getBasicStrategy(playerCards, dealerUpRank, options = {}) {
+            const canDouble = options.canDouble !== undefined ? options.canDouble : (playerCards.length === 2);
+            const canSplit = options.canSplit !== undefined ? options.canSplit : (playerCards.length === 2);
+            const canSurrender = options.canSurrender !== undefined ? options.canSurrender : (rules.surrender && playerCards.length === 2);
+
+            const evalH = evaluateHand(playerCards);
+            const dVal = cardNumericValue(dealerUpRank); // 2..11 (11 = Ace)
+
+            let rawCode = 'H';
+            let reason = '';
+
+            // 1. Pair Splitting Check
+            if (evalH.isPair && canSplit) {
+                const pairVal = cardNumericValue(typeof playerCards[0] === 'string' ? playerCards[0] : playerCards[0].rank);
+                if (pairVal === 11) {
+                    rawCode = 'P';
+                    reason = 'Always split Aces — starting two hands with 11 is the strongest play in Blackjack.';
+                } else if (pairVal === 10) {
+                    rawCode = 'S';
+                    reason = 'Never split 10s. A hard 20 is already a powerhouse hand that wins ~80% of the time.';
+                } else if (pairVal === 9) {
+                    if ([2, 3, 4, 5, 6, 8, 9].includes(dVal)) {
+                        rawCode = 'P';
+                        reason = `Split 9s against dealer ${dealerUpRank} to maximize value against a vulnerable or mid-strength upcard.`;
+                    } else {
+                        rawCode = 'S';
+                        reason = dVal === 7
+                            ? 'Stand on 18 vs dealer 7 — the dealer is likely to make 17, which your 18 beats.'
+                            : `Stand on 18 vs dealer ${dealerUpRank} rather than risking two hands against a strong upcard.`;
+                    }
+                } else if (pairVal === 8) {
+                    rawCode = 'P';
+                    reason = 'Always split 8s. Turning a terrible hard 16 into two hands starting with 8 drastically lowers your losses.';
+                } else if (pairVal === 7) {
+                    if (dVal >= 2 && dVal <= 7) {
+                        rawCode = 'P';
+                        reason = `Split 7s against dealer ${dealerUpRank} instead of playing a weak hard 14.`;
+                    } else {
+                        rawCode = 'H';
+                        reason = `Hit 14 against strong dealer ${dealerUpRank} rather than putting extra money at risk.`;
+                    }
+                } else if (pairVal === 6) {
+                    const maxSplit = rules.das ? 6 : 6;
+                    const minSplit = rules.das ? 2 : 3;
+                    if (dVal >= minSplit && dVal <= maxSplit) {
+                        rawCode = 'P';
+                        reason = `Split 6s against dealer bust card ${dealerUpRank}${rules.das ? ' (especially profitable with DAS)' : ''}.`;
+                    } else {
+                        rawCode = 'H';
+                        reason = `Hit hard 12 vs dealer ${dealerUpRank} — splitting 6s is too weak here.`;
+                    }
+                } else if (pairVal === 5) {
+                    // Never split 5s; fall through to Hard 10
+                } else if (pairVal === 4) {
+                    if (rules.das && (dVal === 5 || dVal === 6)) {
+                        rawCode = 'P';
+                        reason = 'With Double After Split (DAS), split 4s against the dealer\'s weakest cards (5 or 6).';
+                    } else {
+                        rawCode = 'H';
+                        reason = 'Treat pair of 4s as hard 8 and hit to safely improve your hand.';
+                    }
+                } else if (pairVal === 3 || pairVal === 2) {
+                    const minSplit = rules.das ? 2 : 4;
+                    if (dVal >= minSplit && dVal <= 7) {
+                        rawCode = 'P';
+                        reason = `Split ${pairVal}s against dealer ${dealerUpRank} to take advantage of a weak/medium dealer card.`;
+                    } else {
+                        rawCode = 'H';
+                        reason = `Hit against dealer ${dealerUpRank} — don't risk double stakes with low pairs against strong cards.`;
+                    }
+                }
+            }
+
+            // If pair didn't decide (e.g. 5,5 or split not allowed), evaluate Soft or Hard
+            if (reason === '') {
+                if (evalH.isSoft) {
+                    const t = evalH.total;
+                    if (t >= 20) {
+                        rawCode = 'S';
+                        reason = `Always stand on Soft ${t} — you already have an elite total.`;
+                    } else if (t === 19) {
+                        if (rules.h17 && dVal === 6) {
+                            rawCode = 'Ds';
+                            reason = 'In H17 games, Double Soft 19 vs dealer 6 (or Stand if unable) to exploit the dealer\'s highest bust card.';
+                        } else {
+                            rawCode = 'S';
+                            reason = 'Stand on Soft 19. It is already a strong winning hand.';
+                        }
+                    } else if (t === 18) {
+                        if (dVal >= 3 && dVal <= 6) {
+                            rawCode = 'Ds';
+                            reason = `Double Soft 18 vs dealer ${dealerUpRank} (Stand if doubling isn't allowed) to press your edge against a bust card.`;
+                        } else if (dVal === 2) {
+                            if (rules.h17) {
+                                rawCode = 'Ds';
+                                reason = 'Under H17 rules, Double Soft 18 vs dealer 2 (else Stand) for positive expected value.';
+                            } else {
+                                rawCode = 'S';
+                                reason = 'Stand on Soft 18 vs dealer 2 in S17 games.';
+                            }
+                        } else if (dVal === 7 || dVal === 8) {
+                            rawCode = 'S';
+                            reason = `Stand on Soft 18 vs dealer ${dealerUpRank} — you are likely ahead or pushing.`;
+                        } else {
+                            rawCode = 'H';
+                            reason = `Hit Soft 18 against strong dealer ${dealerUpRank}. 18 is a long-term loser vs 9, 10, or Ace, and you cannot bust.`;
+                        }
+                    } else if (t === 17) {
+                        if (dVal >= 3 && dVal <= 6) {
+                            rawCode = 'Dh';
+                            reason = `Double Soft 17 vs dealer ${dealerUpRank} (else Hit) — you can't bust and the dealer is vulnerable.`;
+                        } else {
+                            rawCode = 'H';
+                            reason = `Always Hit Soft 17 vs dealer ${dealerUpRank}. Standing on 17 wastes your free chance to improve.`;
+                        }
+                    } else if (t === 15 || t === 16) {
+                        if (dVal >= 4 && dVal <= 6) {
+                            rawCode = 'Dh';
+                            reason = `Double Soft ${t} vs weak dealer ${dealerUpRank} (else Hit) to maximize profit.`;
+                        } else {
+                            rawCode = 'H';
+                            reason = `Hit Soft ${t} vs dealer ${dealerUpRank} — free shot to improve without busting.`;
+                        }
+                    } else {
+                        // Soft 13, 14 (or Soft 12 if A,A couldn't split)
+                        if (dVal === 5 || dVal === 6) {
+                            rawCode = 'Dh';
+                            reason = `Double Soft ${t} against dealer's weakest upcards (5 or 6), otherwise Hit.`;
+                        } else {
+                            rawCode = 'H';
+                            reason = `Hit Soft ${t} — you cannot bust on the next card.`;
+                        }
+                    }
+                } else {
+                    // Hard Totals
+                    const t = evalH.total;
+                    if (t >= 17) {
+                        rawCode = 'S';
+                        reason = `Always Stand on Hard ${t}. The risk of busting far outweighs any gain from hitting.`;
+                    } else if (t === 16) {
+                        if (dVal >= 9 && rules.surrender) {
+                            rawCode = 'Rh';
+                            reason = `Surrender Hard 16 vs dealer ${dealerUpRank} (else Hit). Saving half your bet beats playing out this severe underdog.`;
+                        } else if (dVal >= 2 && dVal <= 6) {
+                            rawCode = 'S';
+                            reason = `Stand on stiff 16 vs dealer bust card ${dealerUpRank}. Let the dealer take the risk of busting.`;
+                        } else {
+                            rawCode = 'H';
+                            reason = `Hit Hard 16 vs strong dealer ${dealerUpRank}. It feels scary, but hitting loses less money long-term than standing.`;
+                        }
+                    } else if (t === 15) {
+                        if ((dVal === 10 || (rules.h17 && dVal === 11)) && rules.surrender) {
+                            rawCode = 'Rh';
+                            reason = `Surrender Hard 15 vs dealer ${dealerUpRank} (else Hit) to minimize expected loss.`;
+                        } else if (dVal >= 2 && dVal <= 6) {
+                            rawCode = 'S';
+                            reason = `Stand on stiff 15 vs dealer ${dealerUpRank} — hope the dealer busts.`;
+                        } else {
+                            rawCode = 'H';
+                            reason = `Hit Hard 15 against strong dealer ${dealerUpRank}.`;
+                        }
+                    } else if (t === 13 || t === 14) {
+                        if (dVal >= 2 && dVal <= 6) {
+                            rawCode = 'S';
+                            reason = `Stand on Hard ${t} against weak dealer ${dealerUpRank} and let the dealer bust.`;
+                        } else {
+                            rawCode = 'H';
+                            reason = `Hit Hard ${t} against dealer ${dealerUpRank} — standing leaves you heavily behind.`;
+                        }
+                    } else if (t === 12) {
+                        if (dVal >= 4 && dVal <= 6) {
+                            rawCode = 'S';
+                            reason = `Stand on Hard 12 vs dealer ${dealerUpRank} (the dealer's prime bust cards).`;
+                        } else {
+                            rawCode = 'H';
+                            reason = `Hit Hard 12 vs dealer ${dealerUpRank}. Only a 10-value card busts you, and dealer ${dealerUpRank} is too strong to stand.`;
+                        }
+                    } else if (t === 11) {
+                        if (dVal === 11 && !rules.h17) {
+                            rawCode = 'H';
+                            reason = 'In S17 games, Hit Hard 11 vs dealer Ace (in H17 games, Double is optimal).';
+                        } else {
+                            rawCode = 'Dh';
+                            reason = `Double down on Hard 11 vs dealer ${dealerUpRank}! Nearly a third of the deck gives you 21.`;
+                        }
+                    } else if (t === 10) {
+                        if (dVal >= 2 && dVal <= 9) {
+                            rawCode = 'Dh';
+                            reason = `Double down on Hard 10 vs dealer ${dealerUpRank} to capitalize on strong odds of making 20.`;
+                        } else {
+                            rawCode = 'H';
+                            reason = `Hit Hard 10 vs dealer ${dealerUpRank} — dealer's upcard is too strong to risk double money.`;
+                        }
+                    } else if (t === 9) {
+                        if (dVal >= 3 && dVal <= 6) {
+                            rawCode = 'Dh';
+                            reason = `Double down on Hard 9 against vulnerable dealer ${dealerUpRank}.`;
+                        } else {
+                            rawCode = 'H';
+                            reason = `Hit Hard 9 vs dealer ${dealerUpRank}.`;
+                        }
+                    } else {
+                        rawCode = 'H';
+                        reason = `Always Hit Hard ${t} — you cannot bust and need to build your hand.`;
+                    }
+                }
+            }
+
+            // Resolve actual executable action based on current hand permissions
+            let action = rawCode;
+            if (rawCode === 'Dh') action = canDouble ? 'D' : 'H';
+            if (rawCode === 'Ds') action = canDouble ? 'D' : 'S';
+            if (rawCode === 'Rh') action = canSurrender ? 'R' : 'H';
+            if (rawCode === 'Rs') action = canSurrender ? 'R' : 'S';
+
+            const LABELS = {
+                H: 'HIT',
+                S: 'STAND',
+                D: 'DOUBLE DOWN',
+                P: 'SPLIT',
+                R: 'SURRENDER'
+            };
+
+            return {
+                rawCode,
+                action,
+                label: LABELS[action],
+                reason
+            };
+        }
+
+        /* =====================================================================
+           4. SHOE MANAGEMENT & DRILL GENERATOR
+        ===================================================================== */
+        function buildShoe() {
+            const shoe = [];
+            for (let d = 0; d < rules.decks; d++) {
+                for (const suit of SUITS) {
+                    for (const rank of RANKS) {
+                        shoe.push({ rank, suit });
+                    }
+                }
+            }
+            // Fisher-Yates shuffle
+            for (let i = shoe.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shoe[i], shoe[j]] = [shoe[j], shoe[i]];
+            }
+            state.shoe = shoe;
+            state.runningCount = 0;
+            updateCountHud();
+        }
+
+        function drawCard(countCard = true) {
+            if (state.shoe.length < Math.max(20, rules.decks * 52 * 0.2)) {
+                buildShoe();
+            }
+            const card = state.shoe.pop();
+            if (countCard) {
+                state.runningCount += hiLoValue(card.rank);
+                updateCountHud();
+            }
+            return card;
+        }
+
+        // Draw specific card matching a predicate (used for Soft/Pairs/Hard drill modes)
+        function drawSpecificCard(predicate) {
+            if (state.shoe.length < 30) buildShoe();
+            const idx = state.shoe.findIndex(predicate);
+            let card;
+            if (idx !== -1) {
+                card = state.shoe.splice(idx, 1)[0];
+            } else {
+                card = state.shoe.pop();
+            }
+            state.runningCount += hiLoValue(card.rank);
+            updateCountHud();
+            return card;
+        }
+
+        function updateCountHud() {
+            const decksRemaining = Math.max(0.5, state.shoe.length / 52);
+            const trueCount = state.runningCount / decksRemaining;
+            document.getElementById('hud-running-count').textContent = (state.runningCount > 0 ? '+' : '') + state.runningCount;
+            document.getElementById('hud-true-count').textContent = (trueCount > 0 ? '+' : '') + trueCount.toFixed(1);
+            document.getElementById('hud-shoe-left').textContent = state.shoe.length;
+        }
+
+        function toggleCountHud() {
+            const checked = document.getElementById('toggle-count-hud').checked;
+            document.getElementById('count-hud').classList.toggle('hidden', !checked);
+        }
+
+        /* =====================================================================
+           5. TRAINER GAMEPLAY LOOP
+        ===================================================================== */
+        function setDrillMode(mode) {
+            state.drillMode = mode;
+            ['all', 'hard', 'soft', 'pairs'].forEach(m => {
+                const btn = document.getElementById(`drill-${m}`);
+                if (m === mode) {
+                    btn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white transition';
+                } else {
+                    btn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+                }
+            });
+            setFeedback('neutral', `Drill mode set to <strong class="text-amber-300">${mode.toUpperCase()}</strong>. Deal a hand to practice!`);
+        }
+
+        function setBet(amount) {
+            state.currentBet = amount;
+            [10, 25, 50, 100].forEach(v => {
+                const btn = document.getElementById(`bet-${v}`);
+                if (v === amount) {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition';
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition';
+                }
+            });
+            updateStatsUI();
+        }
+
+        function dealNewHand() {
+            initAudio();
+            if (state.bankroll < state.currentBet) {
+                state.bankroll = 1000; // Auto-rebuy seamlessly without intrusive alert
+                setFeedback('neutral', 'Bankroll topped up to <strong class="text-amber-300">$1,000</strong>. Good luck!');
+            }
+
+            state.bankroll -= state.currentBet;
+            state.dealerCards = [];
+            state.activeHandIndex = 0;
+
+            let p1, p2;
+            if (state.drillMode === 'pairs') {
+                p1 = drawCard();
+                const targetVal = cardNumericValue(p1.rank);
+                p2 = drawSpecificCard(c => cardNumericValue(c.rank) === targetVal);
+            } else if (state.drillMode === 'soft') {
+                p1 = drawSpecificCard(c => c.rank === 'A');
+                p2 = drawSpecificCard(c => c.rank !== 'A' && cardNumericValue(c.rank) < 10);
+            } else if (state.drillMode === 'hard') {
+                p1 = drawSpecificCard(c => c.rank !== 'A');
+                const v1 = cardNumericValue(p1.rank);
+                p2 = drawSpecificCard(c => c.rank !== 'A' && cardNumericValue(c.rank) !== v1);
+            } else {
+                p1 = drawCard();
+                p2 = drawCard();
+            }
+
+            const d1 = drawCard(true);   // Dealer upcard (counted)
+            const d2 = drawCard(false);  // Dealer hole card (counted on reveal)
+
+            state.dealerCards = [d1, d2];
+            state.playerHands = [{
+                cards: [p1, p2],
+                bet: state.currentBet,
+                doubled: false,
+                surrendered: false,
+                stood: false,
+                isSplit: false,
+                result: null
+            }];
+
+            state.phase = 'playing';
+            playSound('card');
+
+            // Check immediate Blackjack
+            const pEval = evaluateHand(state.playerHands[0].cards);
+            const dEval = evaluateHand(state.dealerCards);
+
+            if (pEval.isBlackjack || dEval.isBlackjack) {
+                // Reveal hole card count
+                state.runningCount += hiLoValue(d2.rank);
+                updateCountHud();
+                state.phase = 'resolved';
+                if (pEval.isBlackjack && dEval.isBlackjack) {
+                    state.bankroll += state.currentBet;
+                    state.playerHands[0].result = 'PUSH';
+                    setFeedback('neutral', '<strong>Both have Blackjack!</strong> Push — your bet is returned.');
+                } else if (pEval.isBlackjack) {
+                    const payout = Math.floor(state.currentBet * 2.5);
+                    state.bankroll += payout;
+                    state.playerHands[0].result = 'BLACKJACK!';
+                    playSound('win');
+                    setFeedback('optimal', `<strong>BLACKJACK!</strong> Natural 21 pays 3:2 (+$${Math.floor(state.currentBet * 1.5)}).`);
+                } else {
+                    state.playerHands[0].result = 'DEALER BJ';
+                    setFeedback('mistake', '<strong>Dealer has Blackjack.</strong> No decision needed — deal the next hand.');
+                }
+            } else {
+                setFeedback('neutral', 'Choose your optimal Basic Strategy move below.');
+            }
+
+            renderTable();
+            updateStatsUI();
+        }
+
+        function getHandPermissions(hand) {
+            const evalH = evaluateHand(hand.cards);
+            const canDouble = hand.cards.length === 2 && state.bankroll >= hand.bet && (!hand.isSplit || rules.das);
+            const canSplit = hand.cards.length === 2 && evalH.isPair && state.playerHands.length < 2 && state.bankroll >= hand.bet;
+            const canSurrender = rules.surrender && hand.cards.length === 2 && !hand.isSplit;
+            return { canDouble, canSplit, canSurrender };
+        }
+
+        function playerAction(action) {
+            if (state.phase !== 'playing') return;
+            const hand = state.playerHands[state.activeHandIndex];
+            const perms = getHandPermissions(hand);
+
+            // Validate legal action
+            if (action === 'D' && !perms.canDouble) return;
+            if (action === 'P' && !perms.canSplit) return;
+            if (action === 'R' && !perms.canSurrender) return;
+
+            // Grade move against Basic Strategy
+            const dealerUp = state.dealerCards[0].rank;
+            const strat = getBasicStrategy(hand.cards, dealerUp, perms);
+            const isCorrect = (action === strat.action);
+
+            const evalH = evaluateHand(hand.cards);
+            const handDesc = evalH.isPair && perms.canSplit
+                ? `Pair of ${hand.cards[0].rank}s`
+                : (evalH.isSoft ? `Soft ${evalH.total}` : `Hard ${evalH.total}`);
+
+            recordDecision(isCorrect, handDesc, dealerUp, action, strat);
+
+            if (isCorrect) {
+                playSound('optimal');
+                setFeedback('optimal', `<strong>✓ Optimal Move (${strat.label})!</strong> ${strat.reason}`);
+            } else {
+                playSound('mistake');
+                const actionNames = { H: 'Hit', S: 'Stand', D: 'Double', P: 'Split', R: 'Surrender' };
+                setFeedback('mistake', `<strong>✗ Mistake:</strong> You chose <strong>${actionNames[action]}</strong>, but optimal is <strong>${strat.label}</strong>. ${strat.reason}`);
+            }
+
+            // Execute move
+            if (action === 'H') {
+                hand.cards.push(drawCard());
+                const after = evaluateHand(hand.cards);
+                if (after.total >= 21) {
+                    hand.stood = true;
+                    advanceHandOrDealer();
+                } else {
+                    renderTable();
+                }
+            } else if (action === 'S') {
+                hand.stood = true;
+                advanceHandOrDealer();
+            } else if (action === 'D') {
+                state.bankroll -= hand.bet;
+                hand.bet *= 2;
+                hand.doubled = true;
+                hand.cards.push(drawCard());
+                hand.stood = true;
+                advanceHandOrDealer();
+            } else if (action === 'R') {
+                hand.surrendered = true;
+                hand.stood = true;
+                state.bankroll += Math.floor(hand.bet / 2);
+                hand.result = 'SURRENDERED';
+                advanceHandOrDealer();
+            } else if (action === 'P') {
+                state.bankroll -= hand.bet;
+                const c1 = hand.cards[0];
+                const c2 = hand.cards[1];
+                const splitAces = (c1.rank === 'A');
+
+                const hand1 = {
+                    cards: [c1, drawCard()],
+                    bet: hand.bet,
+                    doubled: false,
+                    surrendered: false,
+                    stood: splitAces, // Standard casino rule: 1 card on split Aces
+                    isSplit: true,
+                    result: null
+                };
+                const hand2 = {
+                    cards: [c2, drawCard()],
+                    bet: hand.bet,
+                    doubled: false,
+                    surrendered: false,
+                    stood: splitAces,
+                    isSplit: true,
+                    result: null
+                };
+
+                state.playerHands.splice(state.activeHandIndex, 1, hand1, hand2);
+                if (splitAces) {
+                    advanceHandOrDealer();
+                } else {
+                    renderTable();
+                }
+            }
+
+            updateStatsUI();
+        }
+
+        function showHint() {
+            if (state.phase !== 'playing') return;
+            const hand = state.playerHands[state.activeHandIndex];
+            const perms = getHandPermissions(hand);
+            const strat = getBasicStrategy(hand.cards, state.dealerCards[0].rank, perms);
+            setFeedback('hint', `<strong>💡 Strategy Hint: ${strat.label}</strong> — ${strat.reason}`);
+        }
+
+        function advanceHandOrDealer() {
+            // Find next unstood hand
+            const nextIdx = state.playerHands.findIndex((h, idx) => idx > state.activeHandIndex && !h.stood);
+            if (nextIdx !== -1) {
+                state.activeHandIndex = nextIdx;
+                renderTable();
+                return;
+            }
+
+            // All player hands finished -> Dealer Turn
+            state.phase = 'resolved';
+
+            // Reveal hole card into count
+            state.runningCount += hiLoValue(state.dealerCards[1].rank);
+            updateCountHud();
+
+            // Check if any player hand is still live (not busted, not surrendered)
+            const hasLiveHand = state.playerHands.some(h => !h.surrendered && evaluateHand(h.cards).total <= 21);
+
+            if (hasLiveHand) {
+                let dEval = evaluateHand(state.dealerCards);
+                while (dEval.total < 17 || (rules.h17 && dEval.total === 17 && dEval.isSoft)) {
+                    state.dealerCards.push(drawCard());
+                    dEval = evaluateHand(state.dealerCards);
+                }
+            }
+
+            // Settle all hands
+            const finalDealer = evaluateHand(state.dealerCards);
+            let anyWin = false;
+
+            state.playerHands.forEach(h => {
+                if (h.surrendered) {
+                    h.result = 'SURRENDERED';
+                    return;
+                }
+                const pEval = evaluateHand(h.cards);
+                if (pEval.total > 21) {
+                    h.result = 'BUST';
+                } else if (finalDealer.total > 21 || pEval.total > finalDealer.total) {
+                    h.result = `WIN +$${h.bet}`;
+                    state.bankroll += h.bet * 2;
+                    anyWin = true;
+                } else if (pEval.total === finalDealer.total) {
+                    h.result = 'PUSH';
+                    state.bankroll += h.bet;
+                } else {
+                    h.result = 'LOSE';
+                }
+            });
+
+            if (anyWin) playSound('win');
+            renderTable();
+            updateStatsUI();
+        }
+
+        /* =====================================================================
+           6. RENDERING THE TABLE, STATS & LOGS
+        ===================================================================== */
+        function createCardHTML(card, hidden = false) {
+            if (hidden) {
+                return `
+                    <div class="playing-card card-back-pattern w-16 h-24 sm:w-20 sm:h-28 rounded-xl border-2 border-amber-200/80 flex items-center justify-center">
+                        <div class="w-10 h-16 sm:w-12 sm:h-20 rounded-lg border border-amber-400/40 flex items-center justify-center">
+                            <span class="text-amber-300/60 text-lg">♠</span>
+                        </div>
+                    </div>
+                `;
+            }
+            const isRed = (card.suit === '♥' || card.suit === '♦');
+            const colorClass = isRed ? 'text-rose-600' : 'text-slate-900';
+            return `
+                <div class="playing-card w-16 h-24 sm:w-20 sm:h-28 rounded-xl bg-white border border-slate-200 p-1.5 sm:p-2 flex flex-col justify-between ${colorClass}">
+                    <div class="flex flex-col items-start leading-none">
+                        <span class="text-sm sm:text-base font-extrabold tracking-tight">${card.rank}</span>
+                        <span class="text-xs sm:text-sm">${card.suit}</span>
+                    </div>
+                    <div class="text-2xl sm:text-3xl self-center leading-none">${card.suit}</div>
+                    <div class="flex flex-col items-end leading-none rotate-180">
+                        <span class="text-sm sm:text-base font-extrabold tracking-tight">${card.rank}</span>
+                        <span class="text-xs sm:text-sm">${card.suit}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderTable() {
+            // Render Dealer
+            const dealerContainer = document.getElementById('dealer-cards');
+            const dealerScoreEl = document.getElementById('dealer-score');
+
+            if (state.dealerCards.length === 0) {
+                dealerContainer.innerHTML = `<div class="w-16 h-24 sm:w-20 sm:h-28 rounded-xl border-2 border-dashed border-white/15 flex items-center justify-center text-white/20 text-xs">DEALER</div>`;
+                dealerScoreEl.textContent = '0';
+            } else {
+                const hideHole = (state.phase === 'playing');
+                dealerContainer.innerHTML = state.dealerCards
+                    .map((c, idx) => createCardHTML(c, hideHole && idx === 1))
+                    .join('');
+
+                if (hideHole) {
+                    const upVal = cardNumericValue(state.dealerCards[0].rank);
+                    dealerScoreEl.textContent = state.dealerCards[0].rank === 'A' ? '11' : upVal;
+                } else {
+                    const dEval = evaluateHand(state.dealerCards);
+                    dealerScoreEl.textContent = dEval.total + (dEval.total > 21 ? ' BUST' : '');
+                }
+            }
+
+            // Render Player Hand(s)
+            const playerContainer = document.getElementById('player-hands-container');
+            if (state.playerHands.length === 0) {
+                playerContainer.innerHTML = `
+                    <div class="flex flex-col items-center">
+                        <div class="w-16 h-24 sm:w-20 sm:h-28 rounded-xl border-2 border-dashed border-white/15 flex items-center justify-center text-white/20 text-xs">PLAYER</div>
+                    </div>
+                `;
+            } else {
+                playerContainer.innerHTML = state.playerHands.map((hand, idx) => {
+                    const evalH = evaluateHand(hand.cards);
+                    const isActive = (state.phase === 'playing' && idx === state.activeHandIndex);
+                    const ringClass = isActive ? 'ring-2 ring-amber-400 bg-black/25' : 'bg-black/15';
+                    const scoreText = evalH.isSoft && evalH.total < 21 ? `${evalH.total - 10}/${evalH.total}` : `${evalH.total}`;
+
+                    let badgeHTML = '';
+                    if (hand.result) {
+                        const isWin = hand.result.includes('WIN') || hand.result.includes('BLACKJACK');
+                        const isPush = hand.result === 'PUSH';
+                        const badgeColor = isWin
+                            ? 'bg-emerald-500 text-slate-950'
+                            : (isPush ? 'bg-amber-400 text-slate-950' : 'bg-rose-600 text-white');
+                        badgeHTML = `<span class="mt-2 px-3 py-0.5 rounded-full text-xs font-extrabold tracking-wide ${badgeColor} shadow">${hand.result}</span>`;
+                    }
+
+                    return `
+                        <div class="flex flex-col items-center p-3 rounded-2xl transition-all ${ringClass}">
+                            <div class="flex items-center -space-x-6 sm:-space-x-5">
+                                ${hand.cards.map(c => createCardHTML(c, false)).join('')}
+                            </div>
+                            <div class="flex items-center gap-2 mt-3">
+                                <span class="text-xs font-bold uppercase tracking-wider text-emerald-200/80">
+                                    ${state.playerHands.length > 1 ? `Hand ${idx + 1}` : 'Player'}
+                                </span>
+                                <span class="px-2.5 py-0.5 rounded-full bg-black/60 border border-white/10 text-xs font-bold text-white tabular-nums">
+                                    ${scoreText}
+                                </span>
+                                <span class="text-xs font-semibold text-amber-300 tabular-nums">$${hand.bet}</span>
+                            </div>
+                            ${badgeHTML}
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Toggle Control Bars
+            const playingBar = document.getElementById('controls-playing');
+            const dealBar = document.getElementById('controls-deal');
+
+            if (state.phase === 'playing') {
+                playingBar.classList.remove('hidden');
+                dealBar.classList.add('hidden');
+                const hand = state.playerHands[state.activeHandIndex];
+                const perms = getHandPermissions(hand);
+                document.getElementById('btn-double').disabled = !perms.canDouble;
+                document.getElementById('btn-split').disabled = !perms.canSplit;
+                document.getElementById('btn-surrender').disabled = !perms.canSurrender;
+            } else {
+                playingBar.classList.add('hidden');
+                dealBar.classList.remove('hidden');
+            }
+        }
+
+        function setFeedback(type, html) {
+            const box = document.getElementById('feedback-banner');
+            const styles = {
+                neutral: 'bg-black/40 border-white/10 text-slate-200',
+                optimal: 'bg-emerald-950/90 border-emerald-500/60 text-emerald-100',
+                mistake: 'bg-rose-950/90 border-rose-500/60 text-rose-100',
+                hint: 'bg-amber-950/90 border-amber-400/60 text-amber-100'
+            };
+            box.className = `w-full max-w-xl rounded-2xl px-4 py-3 text-center border transition-all duration-200 text-xs sm:text-sm ${styles[type] || styles.neutral}`;
+            box.innerHTML = html;
+        }
+
+        function recordDecision(isCorrect, handDesc, dealerUp, userAction, strat) {
+            state.stats.total++;
+            if (isCorrect) {
+                state.stats.correct++;
+                state.stats.streak++;
+                if (state.stats.streak > state.stats.bestStreak) {
+                    state.stats.bestStreak = state.stats.streak;
+                }
+            } else {
+                state.stats.streak = 0;
+            }
+
+            const actionNames = { H: 'Hit', S: 'Stand', D: 'Double', P: 'Split', R: 'Surrender' };
+            state.decisionLog.unshift({
+                isCorrect,
+                handDesc,
+                dealerUp,
+                userLabel: actionNames[userAction],
+                optimalLabel: strat.label,
+                reason: strat.reason
+            });
+            if (state.decisionLog.length > 30) state.decisionLog.pop();
+
+            renderDecisionLog();
+        }
+
+        function renderDecisionLog() {
+            const container = document.getElementById('decision-log');
+            if (state.decisionLog.length === 0) {
+                container.innerHTML = `<p class="text-slate-500 italic text-center py-3">Your strategy decisions will be logged here so you can review any mistakes.</p>`;
+                return;
+            }
+            container.innerHTML = state.decisionLog.map(item => `
+                <div class="flex items-start justify-between gap-3 p-2.5 rounded-xl border ${item.isCorrect ? 'bg-emerald-950/25 border-emerald-900/40' : 'bg-rose-950/35 border-rose-800/50'}">
+                    <div class="flex items-start gap-2.5">
+                        <span class="mt-0.5 text-sm">${item.isCorrect ? '✅' : '❌'}</span>
+                        <div>
+                            <p class="font-semibold text-slate-200">
+                                ${item.handDesc} <span class="text-slate-400 font-normal">vs Dealer</span> ${item.dealerUp}
+                            </p>
+                            <p class="text-xs text-slate-400 mt-0.5">${item.reason}</p>
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        ${item.isCorrect
+                            ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-xs font-bold">${item.userLabel}</span>`
+                            : `<div class="flex flex-col items-end gap-0.5">
+                                 <span class="text-[11px] text-rose-400 line-through">${item.userLabel}</span>
+                                 <span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-xs font-bold">${item.optimalLabel}</span>
+                               </div>`
+                        }
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateStatsUI() {
+            document.getElementById('stat-bankroll').textContent = `$${state.bankroll.toLocaleString()}`;
+            document.getElementById('stat-bet').textContent = `Bet: $${state.currentBet}`;
+            const acc = state.stats.total > 0 ? Math.round((state.stats.correct / state.stats.total) * 100) : null;
+            document.getElementById('stat-accuracy').textContent = acc !== null ? `${acc}%` : '--%';
+            document.getElementById('stat-decisions').textContent = `${state.stats.correct}/${state.stats.total}`;
+            document.getElementById('stat-streak').textContent = state.stats.streak;
+            document.getElementById('stat-best-streak').textContent = `Best: ${state.stats.bestStreak}`;
+        }
+
+        function resetStats() {
+            state.bankroll = 1000;
+            state.stats = { correct: 0, total: 0, streak: 0, bestStreak: 0 };
+            state.decisionLog = [];
+            buildShoe();
+            updateStatsUI();
+            renderDecisionLog();
+            setFeedback('neutral', 'Session statistics and shoe reset. Ready to deal!');
+        }
+
+        /* =====================================================================
+           7. LIVE STRATEGY ADVISOR
+        ===================================================================== */
+        function initAdvisorUI() {
+            const dealerGrid = document.getElementById('advisor-dealer-grid');
+            const playerGrid = document.getElementById('advisor-player-grid');
+
+            dealerGrid.innerHTML = ADVISOR_RANKS.map(r => `
+                <button onclick="selectAdvisorDealer('${r}')" id="adv-d-${r}"
+                    class="py-2.5 rounded-xl font-bold text-sm border transition ${advisorState.dealerRank === r ? 'bg-amber-400 text-slate-950 border-amber-300 shadow' : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'}">
+                    ${r}
+                </button>
+            `).join('');
+
+            playerGrid.innerHTML = ADVISOR_RANKS.map(r => `
+                <button onclick="addAdvisorPlayerCard('${r}')"
+                    class="py-2.5 rounded-xl font-bold text-sm bg-slate-800 text-slate-200 border border-slate-700 hover:bg-emerald-600 hover:text-white hover:border-emerald-500 transition">
+                    +${r}
+                </button>
+            `).join('');
+
+            updateAdvisorResult();
+        }
+
+        function selectAdvisorDealer(rank) {
+            advisorState.dealerRank = rank;
+            ADVISOR_RANKS.forEach(r => {
+                const btn = document.getElementById(`adv-d-${r}`);
+                btn.className = r === rank
+                    ? 'py-2.5 rounded-xl font-bold text-sm border transition bg-amber-400 text-slate-950 border-amber-300 shadow'
+                    : 'py-2.5 rounded-xl font-bold text-sm border transition bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700';
+            });
+            updateAdvisorResult();
+        }
+
+        function addAdvisorPlayerCard(rank) {
+            if (advisorState.playerRanks.length >= 6) return;
+            advisorState.playerRanks.push(rank);
+            updateAdvisorResult();
+        }
+
+        function removeAdvisorCard(index) {
+            advisorState.playerRanks.splice(index, 1);
+            updateAdvisorResult();
+        }
+
+        function clearAdvisorPlayer() {
+            advisorState.playerRanks = [];
+            updateAdvisorResult();
+        }
+
+        function updateAdvisorResult() {
+            const cardsEl = document.getElementById('advisor-selected-cards');
+            const labelEl = document.getElementById('advisor-hand-label');
+            const actionBadge = document.getElementById('advisor-action-badge');
+            const subAction = document.getElementById('advisor-sub-action');
+            const resultBox = document.getElementById('advisor-result-box');
+            const expBox = document.getElementById('advisor-explanation-box');
+            const expText = document.getElementById('advisor-explanation-text');
+
+            if (advisorState.playerRanks.length === 0) {
+                cardsEl.innerHTML = `<span class="text-sm text-slate-500 italic">Tap cards above to build your hand...</span>`;
+                labelEl.textContent = '--';
+            } else {
+                cardsEl.innerHTML = advisorState.playerRanks.map((r, i) => `
+                    <button onclick="removeAdvisorCard(${i})" title="Tap to remove"
+                        class="px-3 py-1.5 rounded-lg bg-white text-slate-900 font-extrabold text-sm shadow flex items-center gap-1.5 hover:bg-rose-100 transition">
+                        <span>${r}</span>
+                        <span class="text-slate-400 text-xs">&times;</span>
+                    </button>
+                `).join('');
+            }
+
+            if (advisorState.playerRanks.length < 2) {
+                actionBadge.textContent = 'ADD CARDS';
+                actionBadge.className = 'text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-500';
+                subAction.textContent = 'Select at least 2 player cards to compute optimal strategy.';
+                resultBox.className = 'mt-4 rounded-2xl p-6 text-center border border-slate-800 bg-slate-900/60';
+                expBox.classList.add('hidden');
+                if (advisorState.playerRanks.length === 1) {
+                    labelEl.textContent = cardNumericValue(advisorState.playerRanks[0]);
+                }
+                return;
+            }
+
+            const evalH = evaluateHand(advisorState.playerRanks);
+            if (evalH.total > 21) {
+                labelEl.textContent = `${evalH.total} (BUST)`;
+                actionBadge.textContent = 'BUSTED';
+                actionBadge.className = 'text-3xl sm:text-4xl font-extrabold tracking-tight text-rose-500';
+                subAction.textContent = 'Hand total exceeds 21.';
+                resultBox.className = 'mt-4 rounded-2xl p-6 text-center border border-rose-500/40 bg-rose-950/30';
+                expBox.classList.add('hidden');
+                return;
+            }
+
+            labelEl.textContent = evalH.isPair
+                ? `Pair of ${advisorState.playerRanks[0]}s (${evalH.total})`
+                : (evalH.isSoft ? `Soft ${evalH.total}` : `Hard ${evalH.total}`);
+
+            const strat = getBasicStrategy(advisorState.playerRanks, advisorState.dealerRank);
+
+            const colorStyles = {
+                H: { text: 'text-emerald-400', box: 'border-emerald-500/50 bg-emerald-950/40' },
+                S: { text: 'text-rose-400', box: 'border-rose-500/50 bg-rose-950/40' },
+                D: { text: 'text-amber-400', box: 'border-amber-500/50 bg-amber-950/40' },
+                P: { text: 'text-sky-400', box: 'border-sky-500/50 bg-sky-950/40' },
+                R: { text: 'text-slate-200', box: 'border-slate-500/50 bg-slate-800/60' }
+            };
+
+            const st = colorStyles[strat.action];
+            actionBadge.textContent = strat.label;
+            actionBadge.className = `text-3xl sm:text-4xl font-extrabold tracking-tight ${st.text}`;
+            resultBox.className = `mt-4 rounded-2xl p-6 text-center border ${st.box}`;
+
+            let fallbackNote = '';
+            if (strat.rawCode === 'Dh') fallbackNote = 'If doubling is not allowed, HIT instead.';
+            else if (strat.rawCode === 'Ds') fallbackNote = 'If doubling is not allowed, STAND instead.';
+            else if (strat.rawCode === 'Rh') fallbackNote = 'If surrender is not allowed, HIT instead.';
+            else fallbackNote = `Best play against Dealer ${advisorState.dealerRank}.`;
+
+            subAction.textContent = fallbackNote;
+            expText.textContent = strat.reason;
+            expBox.classList.remove('hidden');
+        }
+
+        /* =====================================================================
+           8. INTERACTIVE BASIC STRATEGY CHART RENDERER
+        ===================================================================== */
+        function renderStrategyCharts() {
+            const dealerCols = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'A'];
+
+            const cellStyle = (rawCode) => {
+                if (rawCode === 'H') return { bg: 'bg-emerald-600 text-white', txt: 'H' };
+                if (rawCode === 'S') return { bg: 'bg-rose-600 text-white', txt: 'S' };
+                if (rawCode === 'Dh') return { bg: 'bg-amber-400 text-slate-950', txt: 'D' };
+                if (rawCode === 'Ds') return { bg: 'bg-amber-300 text-slate-950', txt: 'Ds' };
+                if (rawCode === 'P') return { bg: 'bg-sky-500 text-slate-950', txt: 'P' };
+                if (rawCode === 'Rh') return { bg: 'bg-slate-600 text-white', txt: 'R' };
+                return { bg: 'bg-slate-700 text-white', txt: rawCode };
+            };
+
+            function buildTable(rows) {
+                let html = `<table class="w-full border-separate border-spacing-1 text-center text-xs font-bold">
+                    <thead>
+                        <tr>
+                            <th class="p-1.5 text-slate-400 text-left w-16">Hand</th>
+                            ${dealerCols.map(d => `<th class="p-1.5 text-amber-300 bg-slate-800/80 rounded-md">${d}</th>`).join('')}
+                        </tr>
+                    </thead>
+                    <tbody>`;
+
+                rows.forEach(row => {
+                    html += `<tr><td class="p-1.5 text-slate-200 bg-slate-800/60 rounded-md text-left whitespace-nowrap">${row.label}</td>`;
+                    dealerCols.forEach(d => {
+                        const strat = getBasicStrategy(row.cards, d, { canDouble: true, canSplit: row.isPair, canSurrender: rules.surrender });
+                        const st = cellStyle(strat.rawCode);
+                        const safeReason = strat.reason.replace(/'/g, "\\'");
+                        html += `
+                            <td class="chart-cell p-1.5 rounded-md cursor-pointer ${st.bg}"
+                                onmouseenter="inspectChart('${row.label}', '${d}', '${strat.label}', '${safeReason}')"
+                                onclick="inspectChart('${row.label}', '${d}', '${strat.label}', '${safeReason}')">
+                                ${st.txt}
+                            </td>
+                        `;
+                    });
+                    html += `</tr>`;
+                });
+
+                html += `</tbody></table>`;
+                return html;
+            }
+
+            // Hard Totals: 17 down to 8
+            const hardRows = [
+                { label: '17+', cards: ['10', '7'], isPair: false },
+                { label: '16', cards: ['10', '6'], isPair: false },
+                { label: '15', cards: ['10', '5'], isPair: false },
+                { label: '14', cards: ['10', '4'], isPair: false },
+                { label: '13', cards: ['10', '3'], isPair: false },
+                { label: '12', cards: ['10', '2'], isPair: false },
+                { label: '11', cards: ['6', '5'], isPair: false },
+                { label: '10', cards: ['6', '4'], isPair: false },
+                { label: '9', cards: ['5', '4'], isPair: false },
+                { label: '8', cards: ['5', '3'], isPair: false }
+            ];
+
+            // Soft Totals: A,9 down to A,2
+            const softRows = [
+                { label: 'A,9', cards: ['A', '9'], isPair: false },
+                { label: 'A,8', cards: ['A', '8'], isPair: false },
+                { label: 'A,7', cards: ['A', '7'], isPair: false },
+                { label: 'A,6', cards: ['A', '6'], isPair: false },
+                { label: 'A,5', cards: ['A', '5'], isPair: false },
+                { label: 'A,4', cards: ['A', '4'], isPair: false },
+                { label: 'A,3', cards: ['A', '3'], isPair: false },
+                { label: 'A,2', cards: ['A', '2'], isPair: false }
+            ];
+
+            // Pairs: A,A down to 2,2
+            const pairRows = ['A', '10', '9', '8', '7', '6', '5', '4', '3', '2'].map(r => ({
+                label: `${r},${r}`,
+                cards: [r, r],
+                isPair: true
+            }));
+
+            document.getElementById('chart-hard').innerHTML = buildTable(hardRows);
+            document.getElementById('chart-soft').innerHTML = buildTable(softRows);
+            document.getElementById('chart-pairs').innerHTML = buildTable(pairRows);
+        }
+
+        function inspectChart(handLabel, dealerUp, actionLabel, reason) {
+            document.getElementById('chart-inspector-text').innerHTML =
+                `<strong class="text-white">${handLabel}</strong> vs Dealer <strong class="text-amber-400">${dealerUp}</strong> &rarr; <strong class="text-emerald-400">${actionLabel}</strong>: ${reason}`;
+        }
+
+        /* =====================================================================
+           9. NAVIGATION, SETTINGS & KEYBOARD SHORTCUTS
+        ===================================================================== */
+        function switchTab(tab) {
+            ['explore', 'trainer', 'advisor', 'chart'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+                const btn = document.getElementById(`tab-${t}`);
+                btn.className = t === tab
+                    ? 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-emerald-600 text-white shadow'
+                    : 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white';
+            });
+            if (tab === 'chart') renderStrategyCharts();
+            if (tab === 'advisor') updateAdvisorResult();
+            if (tab === 'explore') updateDeckSlider();
+        }
+
+        function toggleSettingsModal() {
+            document.getElementById('settings-modal').classList.toggle('hidden');
+        }
+
+        function updateRules() {
+            rules.h17 = document.getElementById('rule-h17').value === 'true';
+            rules.decks = parseInt(document.getElementById('rule-decks').value, 10);
+            rules.das = document.getElementById('rule-das').checked;
+            rules.surrender = document.getElementById('rule-surrender').checked;
+
+            const s17Text = rules.h17 ? 'H17' : 'S17';
+            const dasText = rules.das ? 'DAS' : 'No DAS';
+            const surText = rules.surrender ? 'Late Surrender' : 'No Surrender';
+
+            document.getElementById('rule-summary-text').textContent = `${rules.decks} Decks • ${s17Text} • ${dasText} • ${surText}`;
+            document.getElementById('advisor-rules-badge').textContent = `${s17Text} • ${dasText} • ${surText}`;
+            document.getElementById('felt-rule-text').textContent = rules.h17 ? 'Dealer Hits Soft 17' : 'Dealer Stands on All 17s';
+
+            buildShoe();
+            renderStrategyCharts();
+            updateAdvisorResult();
+            updateDeckSlider();
+        }
+
+        /* =====================================================================
+           10. EXPLORABLE EXPLANATION INTERACTIVE SIMULATORS
+        ===================================================================== */
+        function drawRandomRank() {
+            return RANKS[Math.floor(Math.random() * RANKS.length)];
+        }
+
+        // Play out dealer hand from upcard (excluding natural BJ under US peek rule)
+        function simulateDealerTotal(upRank) {
+            let hole = drawRandomRank();
+            while ((upRank === '10' && hole === 'A') || (upRank === 'A' && cardNumericValue(hole) === 10)) {
+                hole = drawRandomRank();
+            }
+            const dCards = [upRank, hole];
+            let dEval = evaluateHand(dCards);
+            while (dEval.total < 17 || (rules.h17 && dEval.total === 17 && dEval.isSoft)) {
+                dCards.push(drawRandomRank());
+                dEval = evaluateHand(dCards);
+            }
+            return dEval.total;
+        }
+
+        // --- Widget 1: Hard 16 vs Dealer 10 Simulator ---
+        const trapSim = {
+            hands: 0,
+            standNet: 0,
+            standWins: 0,
+            hitNet: 0,
+            hitWins: 0,
+            hitBusts: 0,
+            running: false
+        };
+
+        function runTrapSimulation() {
+            if (trapSim.running) return;
+            trapSim.running = true;
+            const btn = document.getElementById('btn-sim-trap');
+            btn.disabled = true;
+
+            const bet = 10;
+            const totalToRun = 1000;
+            const batchSize = 50;
+            let done = 0;
+
+            function step() {
+                for (let i = 0; i < batchSize; i++) {
+                    trapSim.hands++;
+                    const dTotal = simulateDealerTotal('10');
+
+                    // Strategy A: Always Stand on 16
+                    if (dTotal > 21) {
+                        trapSim.standNet += bet;
+                        trapSim.standWins++;
+                    } else {
+                        trapSim.standNet -= bet;
+                    }
+
+                    // Strategy B: Always Hit 16 (and keep hitting if still <= 16)
+                    const pCards = ['10', '6'];
+                    let pEval = evaluateHand(pCards);
+                    while (pEval.total < 17) {
+                        pCards.push(drawRandomRank());
+                        pEval = evaluateHand(pCards);
+                    }
+                    if (pEval.total > 21) {
+                        trapSim.hitNet -= bet;
+                        trapSim.hitBusts++;
+                    } else if (dTotal > 21 || pEval.total > dTotal) {
+                        trapSim.hitNet += bet;
+                        trapSim.hitWins++;
+                    } else if (pEval.total < dTotal) {
+                        trapSim.hitNet -= bet;
+                    }
+                }
+
+                done += batchSize;
+                renderTrapSimulation();
+
+                if (done < totalToRun) {
+                    requestAnimationFrame(step);
+                } else {
+                    trapSim.running = false;
+                    btn.disabled = false;
+                    btn.textContent = '▶ Simulate +1,000 More';
+                }
+            }
+            requestAnimationFrame(step);
+        }
+
+        function resetTrapSimulation() {
+            if (trapSim.running) return;
+            trapSim.hands = 0;
+            trapSim.standNet = 0;
+            trapSim.standWins = 0;
+            trapSim.hitNet = 0;
+            trapSim.hitWins = 0;
+            trapSim.hitBusts = 0;
+            document.getElementById('btn-sim-trap').textContent = '▶ Simulate 1,000 Hands';
+            renderTrapSimulation();
+        }
+
+        function renderTrapSimulation() {
+            const h = trapSim.hands;
+            if (h === 0) {
+                document.getElementById('trap-stand-net').textContent = '$0';
+                document.getElementById('trap-hit-net').textContent = '$0';
+                document.getElementById('trap-stand-winrate').textContent = 'Win Rate: --%';
+                document.getElementById('trap-hit-winrate').textContent = 'Win Rate: --%';
+                document.getElementById('trap-stand-bar').style.width = '0%';
+                document.getElementById('trap-hit-bar').style.width = '0%';
+                document.getElementById('trap-stand-detail').textContent = '0 hands simulated';
+                document.getElementById('trap-hit-detail').textContent = '0 hands simulated';
+                document.getElementById('trap-summary').innerHTML = 'Click <strong class="text-emerald-400">Simulate 1,000 Hands</strong> to watch both strategies play the exact same 16 vs. 10 scenario side by side.';
+                return;
+            }
+
+            const standWr = ((trapSim.standWins / h) * 100).toFixed(1);
+            const hitWr = ((trapSim.hitWins / h) * 100).toFixed(1);
+            const bustPct = ((trapSim.hitBusts / h) * 100).toFixed(1);
+
+            document.getElementById('trap-stand-net').textContent = `${trapSim.standNet >= 0 ? '+' : '-'}$${Math.abs(trapSim.standNet).toLocaleString()}`;
+            document.getElementById('trap-hit-net').textContent = `${trapSim.hitNet >= 0 ? '+' : '-'}$${Math.abs(trapSim.hitNet).toLocaleString()}`;
+            document.getElementById('trap-stand-winrate').textContent = `Win Rate: ${standWr}%`;
+            document.getElementById('trap-hit-winrate').textContent = `Win Rate: ${hitWr}%`;
+
+            // Scale loss bars proportionally
+            const maxLoss = Math.max(Math.abs(trapSim.standNet), Math.abs(trapSim.hitNet), 1);
+            document.getElementById('trap-stand-bar').style.width = `${Math.min(100, (Math.abs(trapSim.standNet) / maxLoss) * 100)}%`;
+            document.getElementById('trap-hit-bar').style.width = `${Math.min(100, (Math.abs(trapSim.hitNet) / maxLoss) * 100)}%`;
+
+            document.getElementById('trap-stand-detail').textContent = `${h.toLocaleString()} hands • Dealer beat 16 in ${(100 - standWr).toFixed(1)}% of hands`;
+            document.getElementById('trap-hit-detail').textContent = `${h.toLocaleString()} hands • Busted ${bustPct}% of the time, yet still lost less`;
+
+            const diff = trapSim.hitNet - trapSim.standNet;
+            const summaryEl = document.getElementById('trap-summary');
+            if (diff >= 0) {
+                summaryEl.innerHTML = `After <strong class="text-white">${h.toLocaleString()} hands</strong>, <strong class="text-emerald-400">Always Hit</strong> saved you <strong class="text-amber-300">$${diff.toLocaleString()}</strong> compared to Standing—even though hitting busted ${bustPct}% of the time!`;
+            } else {
+                summaryEl.innerHTML = `After <strong class="text-white">${h.toLocaleString()} hands</strong>, short-term variance favored Standing by $${Math.abs(diff).toLocaleString()}. Click <strong class="text-emerald-400">Simulate +1,000 More</strong> to see the Law of Large Numbers pull Hitting ahead!`;
+            }
+        }
+
+        // --- Widget 2: Splitting 8s vs Hard 16 (100-Hand Comparison) ---
+        const splitWidget = {
+            dealer: '10',
+            mode: 'split', // '16' or 'split'
+            // Standard 6-deck S17 DAS EV per 1 unit wagered
+            evTable: {
+                '6':  { hard16: -0.151, split8:  0.415, note: 'Against a weak Dealer 6, playing 16 still loses on average (-15%), whereas splitting 8s turns a losing hand into a massive +41.5% profit!' },
+                '9':  { hard16: -0.506, split8: -0.382, note: 'Against a Dealer 9, splitting 8s cuts your expected loss from ~$506 down to ~$382 over 100 $10 hands—saving over $120.' },
+                '10': { hard16: -0.535, split8: -0.478, note: 'Even though splitting 8s vs. a 10 risks $20 instead of $10, your average loss drops from ~$535 to ~$478 per 100 hands. Try switching Dealer to 6 to see it flip positive!' },
+                'A':  { hard16: -0.512, split8: -0.365, note: 'Against a Dealer Ace (assuming dealer has no Blackjack), splitting 8s trims your expected loss by nearly $147 per 100 hands.' }
+            }
+        };
+
+        function setSplitDealer(rank) {
+            splitWidget.dealer = rank;
+            ['6', '9', '10', 'A'].forEach(r => {
+                const btn = document.getElementById(`split-d-${r}`);
+                btn.className = r === rank
+                    ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 transition'
+                    : 'px-2.5 py-1 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
+            });
+            runSplit100Trial();
+        }
+
+        function setSplitMode(mode) {
+            splitWidget.mode = mode;
+            document.getElementById('split-mode-16').className = mode === '16'
+                ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white transition'
+                : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
+            document.getElementById('split-mode-split').className = mode === 'split'
+                ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 transition'
+                : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
+            runSplit100Trial();
+        }
+
+        function simulateSingleBasicHand(startCards, dealerUp, baseBet) {
+            const cards = [...startCards];
+            let bet = baseBet;
+            while (true) {
+                const ev = evaluateHand(cards);
+                if (ev.total >= 21) break;
+                const canDbl = (cards.length === 2 && rules.das);
+                const strat = getBasicStrategy(cards, dealerUp, { canDouble: canDbl, canSplit: false, canSurrender: false });
+                if (strat.action === 'S') break;
+                if (strat.action === 'D' && canDbl) {
+                    bet *= 2;
+                    cards.push(drawRandomRank());
+                    break;
+                }
+                cards.push(drawRandomRank());
+            }
+            return { total: evaluateHand(cards).total, bet };
+        }
+
+        function runSplit100Trial() {
+            const dUp = splitWidget.dealer;
+            const data = splitWidget.evTable[dUp];
+            const bet = 10;
+            let simNet = 0;
+            let wins = 0;
+            let losses = 0;
+
+            for (let i = 0; i < 100; i++) {
+                const dTotal = simulateDealerTotal(dUp);
+
+                if (splitWidget.mode === '16') {
+                    // Play 8,8 as Hard 16 (stand vs 6, hit vs 9/10/A)
+                    const pCards = ['8', '8'];
+                    if (dUp !== '6') {
+                        let pEval = evaluateHand(pCards);
+                        while (pEval.total < 17) {
+                            pCards.push(drawRandomRank());
+                            pEval = evaluateHand(pCards);
+                        }
+                    }
+                    const finalP = evaluateHand(pCards).total;
+                    if (finalP > 21) { simNet -= bet; losses++; }
+                    else if (dTotal > 21 || finalP > dTotal) { simNet += bet; wins++; }
+                    else if (finalP < dTotal) { simNet -= bet; losses++; }
+                } else {
+                    // Split into two hands starting with 8
+                    const h1 = simulateSingleBasicHand(['8', drawRandomRank()], dUp, bet);
+                    const h2 = simulateSingleBasicHand(['8', drawRandomRank()], dUp, bet);
+                    [h1, h2].forEach(h => {
+                        if (h.total > 21) { simNet -= h.bet; losses++; }
+                        else if (dTotal > 21 || h.total > dTotal) { simNet += h.bet; wins++; }
+                        else if (h.total < dTotal) { simNet -= h.bet; losses++; }
+                    });
+                }
+            }
+
+            const theoEV = splitWidget.mode === '16' ? data.hard16 : data.split8;
+            const theoDollars = Math.round(theoEV * 1000);
+            const hard16Dollars = Math.round(data.hard16 * 1000);
+            const splitDollars = Math.round(data.split8 * 1000);
+            const savings = splitDollars - hard16Dollars;
+
+            const theoEl = document.getElementById('split-ev-theoretical');
+            theoEl.textContent = `${theoDollars >= 0 ? '+' : '-'}$${Math.abs(theoDollars)}`;
+            theoEl.className = `text-2xl font-extrabold mt-1 tabular-nums ${theoDollars >= 0 ? 'text-emerald-400' : (splitWidget.mode === 'split' ? 'text-sky-400' : 'text-rose-400')}`;
+            document.getElementById('split-ev-per-bet').textContent = `EV: ${(theoEV * 100).toFixed(1)}% of initial $10 bet`;
+
+            const simEl = document.getElementById('split-ev-simulated');
+            simEl.textContent = `${simNet >= 0 ? '+' : '-'}$${Math.abs(simNet)}`;
+            simEl.className = `text-2xl font-extrabold mt-1 tabular-nums ${simNet >= 0 ? 'text-emerald-400' : 'text-white'}`;
+            document.getElementById('split-sim-record').textContent = `${wins}W / ${losses}L across ${splitWidget.mode === 'split' ? '200 split' : '100'} hands`;
+
+            document.getElementById('split-savings').textContent = `+$${savings} better`;
+            document.getElementById('split-bar-16-label').textContent = `${hard16Dollars >= 0 ? '+' : '-'}$${Math.abs(hard16Dollars)}`;
+            document.getElementById('split-bar-split-label').textContent = `${splitDollars >= 0 ? '+' : '-'}$${Math.abs(splitDollars)}`;
+
+            // Normalize bars to 0-100% scale (out of $600 magnitude)
+            document.getElementById('split-bar-16').style.width = `${Math.min(100, (Math.abs(hard16Dollars) / 600) * 100)}%`;
+            const splitBar = document.getElementById('split-bar-split');
+            splitBar.style.width = `${Math.min(100, (Math.abs(splitDollars) / 600) * 100)}%`;
+            splitBar.className = `h-full transition-all duration-300 ${splitDollars >= 0 ? 'bg-emerald-400' : 'bg-sky-400'}`;
+
+            document.getElementById('split-explanation').textContent = data.note;
+        }
+
+        // --- Widget 3: Deck Composition & Card Counting Slider ---
+        function updateDeckSlider() {
+            const slider = document.getElementById('deck-low-slider');
+            if (!slider) return;
+            const removedLow = parseInt(slider.value, 10);
+
+            const totalCards = 52 - removedLow;
+            const lowCards = 20 - removedLow; // 2,3,4,5,6 (4 each)
+            const midCards = 12;              // 7,8,9 (4 each)
+            const highCards = 20;             // 10,J,Q,K,A (4 each)
+
+            const lowPct = (lowCards / totalCards) * 100;
+            const midPct = (midCards / totalCards) * 100;
+            const highPct = (highCards / totalCards) * 100;
+
+            const decksLeft = totalCards / 52;
+            const trueCount = removedLow / decksLeft;
+
+            // Exact probability of natural 21 (one Ace + one 10-value card)
+            const bjProb = (2 * (4 / totalCards) * (16 / (totalCards - 1))) * 100;
+
+            // Base player EV from current Table Rules
+            let baseEdge = -0.36; // 6-deck S17, DAS, Late Surrender baseline
+            if (rules.h17) baseEdge -= 0.22;
+            if (!rules.das) baseEdge -= 0.14;
+            if (!rules.surrender) baseEdge -= 0.08;
+            if (rules.decks === 2) baseEdge += 0.18;
+            if (rules.decks === 8) baseEdge -= 0.02;
+
+            // Each +1 True Count shifts player EV by roughly +0.52%
+            const playerEdge = baseEdge + (trueCount * 0.52);
+
+            document.getElementById('slider-removed-count').textContent = removedLow;
+            document.getElementById('comp-low-pct').textContent = `${lowPct.toFixed(1)}%`;
+            document.getElementById('comp-mid-pct').textContent = `${midPct.toFixed(1)}%`;
+            document.getElementById('comp-high-pct').textContent = `${highPct.toFixed(1)}%`;
+
+            document.getElementById('comp-low-bar').style.width = `${lowPct}%`;
+            document.getElementById('comp-mid-bar').style.width = `${midPct}%`;
+            document.getElementById('comp-high-bar').style.width = `${highPct}%`;
+
+            document.getElementById('slider-true-count').textContent = (trueCount > 0 ? '+' : '') + trueCount.toFixed(1);
+            document.getElementById('slider-bj-odds').textContent = `${bjProb.toFixed(2)}%`;
+
+            const bustBoost = (highPct - 38.46) * 0.65;
+            document.getElementById('slider-dealer-bust').textContent = removedLow === 0 ? 'Base' : `+${bustBoost.toFixed(1)}%`;
+
+            const edgeEl = document.getElementById('slider-player-edge');
+            const edgeCard = document.getElementById('slider-edge-card');
+            const verdict = document.getElementById('slider-verdict');
+
+            edgeEl.textContent = `${playerEdge >= 0 ? '+' : ''}${playerEdge.toFixed(2)}%`;
+
+            if (playerEdge > 0.01) {
+                edgeEl.className = 'text-xl font-extrabold text-emerald-400 tabular-nums mt-1 block';
+                edgeCard.className = 'bg-emerald-950/60 border border-emerald-500/60 rounded-2xl p-3 text-center transition-colors shadow-lg shadow-emerald-500/10';
+                verdict.className = 'rounded-xl bg-emerald-950/50 border border-emerald-500/40 px-4 py-3 text-xs sm:text-sm text-emerald-200 text-center transition-all';
+                verdict.innerHTML = `<strong>🎯 Player Advantage (+${playerEdge.toFixed(2)}% EV)!</strong> With ${removedLow} low cards gone, 10s &amp; Aces make up <strong>${highPct.toFixed(1)}%</strong> of the deck. Card counters raise their bets right here.`;
+            } else {
+                edgeEl.className = 'text-xl font-extrabold text-rose-400 tabular-nums mt-1 block';
+                edgeCard.className = 'bg-rose-950/50 border border-rose-500/40 rounded-2xl p-3 text-center transition-colors';
+                verdict.className = 'rounded-xl bg-rose-950/40 border border-rose-500/30 px-4 py-3 text-xs sm:text-sm text-rose-200 text-center transition-all';
+                verdict.innerHTML = `<strong>House Advantage (${playerEdge.toFixed(2)}% EV):</strong> Under your current rules (${rules.h17 ? 'H17' : 'S17'}, ${rules.das ? 'DAS' : 'No DAS'}), the casino still has the edge. Remove more low cards to cross the break-even line!`;
+            }
+        }
+
+        // Keyboard shortcuts for rapid trainer drills
+        window.addEventListener('keydown', (e) => {
+            if (document.getElementById('view-trainer').classList.contains('hidden')) return;
+            if (!document.getElementById('settings-modal').classList.contains('hidden')) return;
+
+            const key = e.key.toLowerCase();
+            if (state.phase === 'playing') {
+                if (key === 'h') playerAction('H');
+                else if (key === 's') playerAction('S');
+                else if (key === 'd') playerAction('D');
+                else if (key === 'p') playerAction('P');
+                else if (key === 'r') playerAction('R');
+            } else {
+                if (e.code === 'Space' || key === 'enter') {
+                    e.preventDefault();
+                    dealNewHand();
+                }
+            }
+        });
+
+        // Boot application on window load
+        window.onload = function () {
+            buildShoe();
+            renderTable();
+            updateStatsUI();
+            initAdvisorUI();
+            renderStrategyCharts();
+            runSplit100Trial();
+            updateDeckSlider();
+        };
+    </script>
+</body>
+</html>
