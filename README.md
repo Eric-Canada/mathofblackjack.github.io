@@ -1,2 +1,2 @@
-# MathofBlackJack.github.io
+# mathofblackjack.github.io
 The Math of Blackjack
